@@ -1,0 +1,28 @@
+# Python 3.11
+
+# API
+fastapi==0.115.5
+uvicorn[standard]==0.32.0
+
+# Base de données
+sqlalchemy==2.0.36
+psycopg2-binary==2.9.10
+
+# Validation et config
+pydantic==2.10.2
+pydantic-settings==2.6.1
+python-multipart==0.0.17
+
+# Authentification
+python-jose[cryptography]==3.3.0
+passlib[bcrypt]==1.7.4
+bcrypt==4.0.1
+
+# Données de marché
+yfinance==0.2.50
+pandas==2.2.3
+numpy==2.1.3
+
+# IA et XAI
+scikit-learn==1.5.2
+shap==0.46.0
