@@ -41,8 +41,8 @@ app.add_middleware(
 # Chaque router doit exposer un objet `router = APIRouter()`.
 # ---------------------------------------------------------------------------
 # from app.routers import auth, market, orders, portfolio, risk, ai, stress, admin
-#
-# app.include_router(auth.router,      prefix="/auth",      tags=["Authentification"])
+from app.routers import auth
+app.include_router(auth.router,      prefix="/auth",      tags=["Authentification"])
 # app.include_router(market.router,    prefix="/market",    tags=["Marché"])
 # app.include_router(orders.router,    prefix="/orders",    tags=["Ordres"])
 # app.include_router(portfolio.router, prefix="/portfolio", tags=["Portefeuille"])
