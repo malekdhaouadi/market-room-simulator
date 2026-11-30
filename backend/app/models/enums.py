@@ -1,0 +1,40 @@
+import enum
+
+
+class Role(str, enum.Enum):
+    UTILISATEUR = "UTILISATEUR"
+    ADMINISTRATEUR = "ADMINISTRATEUR"
+
+
+class Niveau(str, enum.Enum):
+    DEBUTANT = "DEBUTANT"
+    PROFESSIONNEL = "PROFESSIONNEL"
+
+
+class TypeActif(str, enum.Enum):
+    ACTION = "ACTION"
+    DEVISE = "DEVISE"
+    MATIERE_PREMIERE = "MATIERE_PREMIERE"
+    OBLIGATION = "OBLIGATION"
+
+
+class SensOrdre(str, enum.Enum):
+    ACHAT = "ACHAT"
+    VENTE = "VENTE"
+
+
+class TypeOrdre(str, enum.Enum):
+    MARCHE = "MARCHE"
+    LIMITE = "LIMITE"
+
+
+class StatutOrdre(str, enum.Enum):
+    EN_ATTENTE = "EN_ATTENTE"
+    EXECUTE = "EXECUTE"
+    REJETE = "REJETE"
+    ANNULE = "ANNULE"
+
+
+class TypeBanque(str, enum.Enum):
+    CONVENTIONNELLE = "CONVENTIONNELLE"
+    NON_CONVENTIONNELLE = "NON_CONVENTIONNELLE"
