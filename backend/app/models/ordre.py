@@ -23,4 +23,5 @@ class Ordre(Base):
     date_creation = Column(DateTime, server_default=func.now(), nullable=False)
 
     portefeuille = relationship("Portefeuille", back_populates="ordres")
+    actif = relationship("Actif")  # ← nouvelle ligne
     transaction = relationship("TransactionOrdre", back_populates="ordre", uselist=False)

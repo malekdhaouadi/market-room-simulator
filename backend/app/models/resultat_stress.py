@@ -18,4 +18,6 @@ class ResultatStress(Base):
     pertes_estimees = Column(Numeric(18, 2))
     date = Column(DateTime, server_default=func.now(), nullable=False)
 
+    banque = relationship("Banque")          
+    scenario = relationship("ScenarioStress")   
     explications = relationship("Explication", back_populates="resultat_stress")

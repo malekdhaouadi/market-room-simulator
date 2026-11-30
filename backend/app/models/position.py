@@ -19,3 +19,4 @@ class Position(Base):
     date_fermeture = Column(DateTime, nullable=True)
 
     portefeuille = relationship("Portefeuille", back_populates="positions")
+    actif = relationship("Actif")
