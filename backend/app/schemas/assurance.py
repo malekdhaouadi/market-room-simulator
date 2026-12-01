@@ -1,0 +1,102 @@
+from datetime import datetime
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+
+class AssureCreate(BaseModel):
+    nom: str = Field(..., min_length=2, max_length=120)
+    age: int = Field(..., ge=18, le=100)
+    sexe: Literal["M", "F"]
+    profession_risque: bool = False
+    situation_familiale: Literal["CELIBATAIRE", "MARIE", "DIVORCE", "VEUF"] = "CELIBATAIRE"
+    revenu_annuel: float = Field(..., ge=0)
+
+
+class AssureResponse(BaseModel):
+    id: int
+    nom: str
+    age: int
+    sexe: str
+    profession_risque: bool
+    situation_familiale: str
+    revenu_annuel: float
+    date_creation: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class ContratCreate(BaseModel):
+    assure_id: int
+    type_assurance: Literal["AUTO", "HABITATION", "VIE", "SANTE"]
+    duree_mois: int = Field(12, ge=1, le=120)
+    garanties: str | None = None
+
+
+class ShapFeature(BaseModel):
+    variable: str
+    contribution: float
+    valeur: float
+
+
+class ContratResponse(BaseModel):
+    id: int
+    assure_id: int
+    assure_nom: str
+    type_assurance: str
+    duree_mois: int
+    garanties: str | None
+    prime_annuelle: float
+    date_debut: datetime
+    actif: bool
+
+    # Détails de la prédiction au moment de la création
+    probabilite_sinistre: float
+    severite_estimee: float
+    prime_pure: float
+    marge_estimee: float
+    modele: str
+    explications: list[ShapFeature] = []
+    avertissement: str | None = None
+
+
+class SinistreCreate(BaseModel):
+    type_sinistre: str = Field(..., min_length=1, max_length=80)
+    montant: float = Field(..., gt=0)
+    description: str | None = None
+
+
+class SinistreResponse(BaseModel):
+    id: int
+    contrat_id: int
+    type_sinistre: str
+    montant: float
+    description: str | None
+    statut: str
+    date_survenance: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class RentabiliteResponse(BaseModel):
+    contrat_id: int
+    prime_annuelle: float
+    prime_pure: float
+    marge_estimee: float
+    sinistres_total_declares: float
+    sinistres_total_payes: float
+    nb_sinistres: int
+    ratio_sinistralite: float
+    profit_estime: float
+    interpretation: str
+
+
+class StatsAssuranceResponse(BaseModel):
+    nb_assures: int
+    nb_contrats: int
+    primes_collectees_total: float
+    sinistres_declares_total: float
+    sinistres_payes_total: float
+    ratio_sinistralite_global: float
+    marge_estimee_totale: float
+    repartition_par_type: list[dict]
