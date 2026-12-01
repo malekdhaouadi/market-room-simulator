@@ -38,3 +38,29 @@ class StatutOrdre(str, enum.Enum):
 class TypeBanque(str, enum.Enum):
     CONVENTIONNELLE = "CONVENTIONNELLE"
     NON_CONVENTIONNELLE = "NON_CONVENTIONNELLE"
+
+
+class TypeAssurance(str, enum.Enum):
+    AUTO = "AUTO"
+    HABITATION = "HABITATION"
+    VIE = "VIE"
+    SANTE = "SANTE"
+
+
+class Sexe(str, enum.Enum):
+    M = "M"
+    F = "F"
+
+
+class SituationFamiliale(str, enum.Enum):
+    CELIBATAIRE = "CELIBATAIRE"
+    MARIE = "MARIE"
+    DIVORCE = "DIVORCE"
+    VEUF = "VEUF"
+
+
+class StatutSinistre(str, enum.Enum):
+    DECLARE = "DECLARE"
+    EN_COURS = "EN_COURS"
+    INDEMNISE = "INDEMNISE"
+    REJETE = "REJETE"

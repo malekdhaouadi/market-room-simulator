@@ -1,3 +1,10 @@
+from app.models.assure import Assure                                         # ← ajout
+from app.models.contrat_assurance import ContratAssurance                   # ← ajout
+from app.models.sinistre import Sinistre                                    # ← ajout
+from app.models.prediction_actuarielle import (                             # ← ajout
+    ExplicationActuarielle,
+    PredictionActuarielle,
+)
 from app.models.actif import Actif
 from app.models.banque import Banque
 from app.models.donnee_marche import DonneeMarche
@@ -5,8 +12,12 @@ from app.models.enums import (
     Niveau,
     Role,
     SensOrdre,
+    Sexe,
+    SituationFamiliale,
     StatutOrdre,
+    StatutSinistre,
     TypeActif,
+    TypeAssurance,
     TypeBanque,
     TypeOrdre,
 )
@@ -42,4 +53,13 @@ __all__ = [
     "TypeActif",
     "TypeBanque",
     "TypeOrdre",
+     "Assure",
+    "ContratAssurance",
+    "Sinistre",
+    "PredictionActuarielle",
+    "ExplicationActuarielle",
+    "Sexe",
+    "SituationFamiliale",
+    "StatutSinistre",
+    "TypeAssurance",
 ]
