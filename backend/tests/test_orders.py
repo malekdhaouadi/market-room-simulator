@@ -16,7 +16,7 @@ def test_buy_market_success(client, auth_headers, db, monkeypatch):
 
     pf = db.query(Portefeuille).first()
     # 100000 - (10 * 100) - frais 0.1% (=1)
-    assert float(pf.solde) == pytest.approx(99_899.0, rel=1e-3)
+    assert float(pf.solde) == pytest.approx(98_999.0, rel=1e-3)
 
     pos = db.query(Position).filter(Position.ouverte.is_(True)).first()
     assert pos is not None
