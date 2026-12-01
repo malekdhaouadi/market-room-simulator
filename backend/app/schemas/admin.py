@@ -27,20 +27,35 @@ class StatusUpdate(BaseModel):
 
 
 class StatsResponse(BaseModel):
+    # Utilisateurs
     utilisateurs_total: int
     utilisateurs_actifs: int
     administrateurs: int
+
+    # Trading
     ordres_total: int
     ordres_executes: int
     ordres_rejetes: int
     ordres_en_attente: int
     positions_ouvertes: int
     transactions_total: int
-    predictions_total: int
-    stress_runs_total: int
     volume_echange_total: float
+
+    # Portefeuilles
     capital_initial_total: float
     valeur_portefeuilles_total: float
+
+    # IA
+    predictions_total: int
+    stress_runs_total: int
+
+    # Assurance  ← nouveaux champs
+    assures_total: int
+    contrats_assurance_total: int
+    primes_collectees_total: float
+    sinistres_declares_total: float
+    sinistres_payes_total: float
+    ratio_sinistralite_global: float
 
 
 class ActivityItem(BaseModel):
