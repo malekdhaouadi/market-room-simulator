@@ -5,18 +5,10 @@ from app.database import get_db
 from app.dependencies import get_current_user
 from app.models import Utilisateur
 from app.schemas.assurance import (
-    AssureCreate,
-    AssureResponse,
-    ContratCreate,
-    ContratResponse,
-    RentabiliteResponse,
-    ShapFeature,
-    SimulerRequest,
-    SimulerResponse,
-    SinistreCreate,
-    SinistreResponse,
-    StatsAssuranceResponse,
-    StatutSinistreUpdate,
+    AssureCreate, AssureResponse, ContratCreate, ContratResponse,
+    ProvisionnementResponse, RentabiliteResponse, ShapFeature,
+    SimulerRequest, SimulerResponse, SinistreCreate, SinistreResponse,
+    StatsAssuranceResponse, StatutSinistreUpdate,
 )
 from app.services import assurance as assurance_service
 
@@ -164,3 +156,14 @@ def update_sinistre_statut(
     return assurance_service.update_sinistre_statut(
         db, current, sinistre_id, payload.statut
     )
+
+@router.get(
+    "/provisionnement",
+    response_model=ProvisionnementResponse,
+    summary="Provisionnement actuariel (pertes attendues + sinistres en cours)",
+)
+def provisionnement(
+    db: Session = Depends(get_db),
+    current: Utilisateur = Depends(get_current_user),
+):
+    return assurance_service.provisionnement(db, current)

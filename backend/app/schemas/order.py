@@ -10,6 +10,7 @@ class OrderCreate(BaseModel):
     quantite: float = Field(..., gt=0)
     type: Literal["MARCHE", "LIMITE"] = "MARCHE"
     prix_limite: float | None = Field(None, gt=0)
+    confirm_risky: bool = False
 
 
 class OrderResponse(BaseModel):

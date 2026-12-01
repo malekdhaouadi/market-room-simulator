@@ -10,6 +10,7 @@ from app.schemas.portfolio import (
     ProtectionUpdate,
 )
 from app.services import portfolio as portfolio_service
+from app.services import orders as orders_service
 
 router = APIRouter()
 
@@ -51,3 +52,14 @@ def update_protection(
     current: Utilisateur = Depends(get_current_user),
 ):
     return portfolio_service.update_protection(db, current, position_id, payload)
+
+
+@router.post(
+    "/check-protections",
+    summary="Fermer les positions dont stop-loss ou take-profit est atteint",
+)
+def check_protections(
+    db: Session = Depends(get_db),
+    current: Utilisateur = Depends(get_current_user),
+):
+    return orders_service.check_protections(db, current)

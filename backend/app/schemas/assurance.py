@@ -31,6 +31,7 @@ class ContratCreate(BaseModel):
     type_assurance: Literal["AUTO", "HABITATION", "VIE", "SANTE"]
     duree_mois: int = Field(12, ge=1, le=120)
     garanties: str | None = None
+    franchise: float = Field(0, ge=0, le=10000)
 
 
 class ShapFeature(BaseModel):
@@ -46,6 +47,7 @@ class ContratResponse(BaseModel):
     type_assurance: str
     duree_mois: int
     garanties: str | None
+    franchise: float
     prime_annuelle: float
     date_debut: datetime
     actif: bool
@@ -108,6 +110,8 @@ class SimulerRequest(BaseModel):
     situation_familiale: Literal["CELIBATAIRE", "MARIE", "DIVORCE", "VEUF"] = "CELIBATAIRE"
     revenu_annuel: float = Field(..., ge=0)
     type_assurance: Literal["AUTO", "HABITATION", "VIE", "SANTE"]
+    duree_mois: int = Field(12, ge=1, le=120)      
+    franchise: float = Field(0, ge=0, le=10000)
 
 
 class SimulerResponse(BaseModel):
@@ -122,3 +126,20 @@ class SimulerResponse(BaseModel):
 
 class StatutSinistreUpdate(BaseModel):
     statut: Literal["DECLARE", "EN_COURS", "INDEMNISE", "REJETE"]
+
+
+class ProvisionnementItem(BaseModel):
+    type_assurance: str
+    nb_contrats_actifs: int
+    prime_pure_totale: float
+    sinistres_declares_non_payes: float
+    provision_totale: float
+
+
+class ProvisionnementResponse(BaseModel):
+    nb_contrats_actifs: int
+    prime_pure_totale: float
+    sinistres_declares_non_payes: float
+    provision_totale: float
+    par_type: list[ProvisionnementItem]
+    avertissement: str
