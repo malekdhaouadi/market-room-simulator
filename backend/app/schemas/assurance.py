@@ -100,3 +100,25 @@ class StatsAssuranceResponse(BaseModel):
     ratio_sinistralite_global: float
     marge_estimee_totale: float
     repartition_par_type: list[dict]
+
+class SimulerRequest(BaseModel):
+    age: int = Field(..., ge=18, le=100)
+    sexe: Literal["M", "F"]
+    profession_risque: bool = False
+    situation_familiale: Literal["CELIBATAIRE", "MARIE", "DIVORCE", "VEUF"] = "CELIBATAIRE"
+    revenu_annuel: float = Field(..., ge=0)
+    type_assurance: Literal["AUTO", "HABITATION", "VIE", "SANTE"]
+
+
+class SimulerResponse(BaseModel):
+    type_assurance: str
+    probabilite_sinistre: float
+    severite_estimee: float
+    prime_pure: float
+    prime_commerciale: float
+    marge_estimee: float
+    explications: list[ShapFeature]
+    avertissement: str
+
+class StatutSinistreUpdate(BaseModel):
+    statut: Literal["DECLARE", "EN_COURS", "INDEMNISE", "REJETE"]

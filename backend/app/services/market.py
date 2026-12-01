@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta, timezone
-
+import numpy as np
+import pandas as pd
 import yfinance as yf
 from fastapi import HTTPException, status
 from sqlalchemy import func
@@ -175,3 +176,82 @@ def _safe_int(value) -> int:
         return int(value)
     except (TypeError, ValueError):
         return 0
+
+
+def get_indicators(
+    db: Session, symbole: str, period: str = "6mo"
+) -> dict:
+    """
+    Calcule les indicateurs techniques sur l'historique OHLCV.
+    Retourne des séries alignées sur les dates.
+    """
+    actif = get_asset(db, symbole)
+    if period not in _PERIODS:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Période invalide. Choix : {', '.join(_PERIODS.keys())}",
+        )
+
+    # S'assure qu'on a bien 6mo minimum pour la MA50 et le MACD
+    lookback_period = period if period in ("6mo", "1y", "2y", "5y", "max") else "6mo"
+    candles = get_history(db, symbole, lookback_period)
+
+    if len(candles) < 50:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"Pas assez de données pour {symbole} "
+                   f"({len(candles)} points, 50 minimum)",
+        )
+
+    df = pd.DataFrame(
+        [(c.date, float(c.cloture)) for c in candles if c.cloture is not None],
+        columns=["date", "close"],
+    ).set_index("date")
+
+    # Moyennes mobiles
+    df["ma20"] = df["close"].rolling(20).mean()
+    df["ma50"] = df["close"].rolling(50).mean()
+
+    # RSI 14
+    delta = df["close"].diff()
+    gain = delta.where(delta > 0, 0).rolling(14).mean()
+    loss = (-delta.where(delta < 0, 0)).rolling(14).mean()
+    rs = gain / loss.replace(0, np.nan)
+    df["rsi14"] = 100 - (100 / (1 + rs))
+
+    # MACD (12, 26, 9)
+    ema12 = df["close"].ewm(span=12, adjust=False).mean()
+    ema26 = df["close"].ewm(span=26, adjust=False).mean()
+    df["macd"] = ema12 - ema26
+    df["macd_signal"] = df["macd"].ewm(span=9, adjust=False).mean()
+
+    # Bollinger (20, 2 sigma)
+    df["bb_mid"] = df["close"].rolling(20).mean()
+    df["bb_std"] = df["close"].rolling(20).std()
+    df["bb_high"] = df["bb_mid"] + 2 * df["bb_std"]
+    df["bb_low"] = df["bb_mid"] - 2 * df["bb_std"]
+
+    def _series(col: str) -> list[dict]:
+        return [
+            {"date": idx, "valeur": (None if pd.isna(val) else round(float(val), 6))}
+            for idx, val in df[col].items()
+        ]
+
+    return {
+        "symbole": symbole,
+        "period": lookback_period,
+        "ma20": _series("ma20"),
+        "ma50": _series("ma50"),
+        "rsi14": _series("rsi14"),
+        "macd": _series("macd"),
+        "macd_signal": _series("macd_signal"),
+        "bollinger": [
+            {
+                "date": idx,
+                "haut": None if pd.isna(row["bb_high"]) else round(float(row["bb_high"]), 6),
+                "milieu": None if pd.isna(row["bb_mid"]) else round(float(row["bb_mid"]), 6),
+                "bas": None if pd.isna(row["bb_low"]) else round(float(row["bb_low"]), 6),
+            }
+            for idx, row in df.iterrows()
+        ],
+    }

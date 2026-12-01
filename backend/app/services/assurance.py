@@ -2,6 +2,7 @@ from datetime import datetime
 from decimal import Decimal
 
 import numpy as np
+import pandas as pd
 import shap
 from fastapi import HTTPException, status
 from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
@@ -515,3 +516,124 @@ def _to_contrat_response(
             "Ne remplace pas un tarif réglementaire."
         ),
     )
+
+def simuler(db: Session, payload) -> dict:
+    """
+    Calcule une prime sans rien persister.
+    Utile pour une démo interactive (sliders Streamlit).
+    """
+    # Objet Assure non attaché : on ne commit pas, on s'en sert juste pour build_features
+    assure_tmp = Assure(
+        utilisateur_id=0,  # valeur bidon, jamais persistée
+        nom="simulation",
+        age=payload.age,
+        sexe=Sexe(payload.sexe),
+        profession_risque=payload.profession_risque,
+        situation_familiale=SituationFamiliale(payload.situation_familiale),
+        revenu_annuel=Decimal(str(payload.revenu_annuel)),
+    )
+    type_assurance = TypeAssurance(payload.type_assurance)
+    return compute_prime(assure_tmp, type_assurance)
+
+def update_sinistre_statut(
+    db: Session, user: Utilisateur, sinistre_id: int, new_statut: str
+) -> SinistreResponse:
+    sinistre = (
+        db.query(Sinistre)
+        .options(joinedload(Sinistre.contrat).joinedload(ContratAssurance.assure))
+        .filter(Sinistre.id == sinistre_id)
+        .first()
+    )
+    if not sinistre:
+        raise HTTPException(404, f"Sinistre {sinistre_id} introuvable")
+    _ensure_owner(sinistre.contrat.assure, user)
+
+    try:
+        sinistre.statut = StatutSinistre(new_statut)
+    except ValueError:
+        raise HTTPException(
+            400,
+            f"Statut invalide : {new_statut}. "
+            f"Choix : DECLARE, EN_COURS, INDEMNISE, REJETE",
+        )
+
+    db.commit()
+    db.refresh(sinistre)
+    return SinistreResponse.model_validate(sinistre)
+
+def get_indicators(
+    db: Session, symbole: str, period: str = "6mo"
+) -> dict:
+    """
+    Calcule les indicateurs techniques sur l'historique OHLCV.
+    Retourne des séries alignées sur les dates.
+    """
+    actif = get_asset(db, symbole)
+    if period not in _PERIODS:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Période invalide. Choix : {', '.join(_PERIODS.keys())}",
+        )
+
+    # S'assure qu'on a bien 6mo minimum pour la MA50 et le MACD
+    lookback_period = period if period in ("6mo", "1y", "2y", "5y", "max") else "6mo"
+    candles = get_history(db, symbole, lookback_period)
+
+    if len(candles) < 50:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"Pas assez de données pour {symbole} ({len(candles)} points, 50 minimum)",
+        )
+
+    df = pd.DataFrame(
+        [(c.date, float(c.cloture)) for c in candles if c.cloture is not None],
+        columns=["date", "close"],
+    ).set_index("date")
+
+    # --- Moyennes mobiles ---
+    df["ma20"] = df["close"].rolling(20).mean()
+    df["ma50"] = df["close"].rolling(50).mean()
+
+    # --- RSI 14 ---
+    delta = df["close"].diff()
+    gain = delta.where(delta > 0, 0).rolling(14).mean()
+    loss = (-delta.where(delta < 0, 0)).rolling(14).mean()
+    rs = gain / loss.replace(0, np.nan)
+    df["rsi14"] = 100 - (100 / (1 + rs))
+
+    # --- MACD (12, 26, 9) ---
+    ema12 = df["close"].ewm(span=12, adjust=False).mean()
+    ema26 = df["close"].ewm(span=26, adjust=False).mean()
+    df["macd"] = ema12 - ema26
+    df["macd_signal"] = df["macd"].ewm(span=9, adjust=False).mean()
+
+    # --- Bollinger (20, 2σ) ---
+    df["bb_mid"] = df["close"].rolling(20).mean()
+    df["bb_std"] = df["close"].rolling(20).std()
+    df["bb_high"] = df["bb_mid"] + 2 * df["bb_std"]
+    df["bb_low"] = df["bb_mid"] - 2 * df["bb_std"]
+
+    def _series(col: str) -> list[dict]:
+        return [
+            {"date": idx, "valeur": (None if pd.isna(val) else round(float(val), 6))}
+            for idx, val in df[col].items()
+        ]
+
+    return {
+        "symbole": symbole,
+        "period": lookback_period,
+        "ma20": _series("ma20"),
+        "ma50": _series("ma50"),
+        "rsi14": _series("rsi14"),
+        "macd": _series("macd"),
+        "macd_signal": _series("macd_signal"),
+        "bollinger": [
+            {
+                "date": idx,
+                "haut": None if pd.isna(row["bb_high"]) else round(float(row["bb_high"]), 6),
+                "milieu": None if pd.isna(row["bb_mid"]) else round(float(row["bb_mid"]), 6),
+                "bas": None if pd.isna(row["bb_low"]) else round(float(row["bb_low"]), 6),
+            }
+            for idx, row in df.iterrows()
+        ],
+    }

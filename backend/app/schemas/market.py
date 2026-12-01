@@ -35,3 +35,25 @@ class HistoryResponse(BaseModel):
     period: str
     count: int
     candles: list[CandleResponse]
+
+class IndicatorPoint(BaseModel):
+    date: datetime
+    valeur: float | None
+
+
+class BollingerPoint(BaseModel):
+    date: datetime
+    haut: float | None
+    milieu: float | None
+    bas: float | None
+
+
+class IndicatorsResponse(BaseModel):
+    symbole: str
+    period: str
+    ma20: list[IndicatorPoint]
+    ma50: list[IndicatorPoint]
+    rsi14: list[IndicatorPoint]
+    macd: list[IndicatorPoint]
+    macd_signal: list[IndicatorPoint]
+    bollinger: list[BollingerPoint]

@@ -7,6 +7,12 @@ from app.models import Utilisateur
 from app.schemas.ai import PredictionHistoryItem, PredictionResponse
 from app.services import ai as ai_service
 
+from app.schemas.ai import (
+    GlobalImportanceResponse,
+    PredictionHistoryItem,
+    PredictionResponse,
+)
+
 router = APIRouter()
 
 
@@ -58,3 +64,17 @@ def invalidate(
 ):
     n = ai_service.invalidate_cache(symbole)
     return {"invalidated": n, "symbole": symbole}
+
+
+@router.get(
+    "/global-importance/{symbole}",
+    response_model=GlobalImportanceResponse,
+    summary="Importance globale des features (moyenne des |SHAP|)",
+)
+def global_importance(
+    symbole: str,
+    n_samples: int = Query(100, ge=10, le=500),
+    db: Session = Depends(get_db),
+    _: Utilisateur = Depends(get_current_user),
+):
+    return ai_service.global_importance(db, symbole, n_samples)

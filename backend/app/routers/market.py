@@ -9,6 +9,13 @@ from app.models import Utilisateur
 from app.schemas.market import ActifResponse, HistoryResponse, QuoteResponse
 from app.services import market as market_service
 
+from app.schemas.market import (
+    ActifResponse,
+    HistoryResponse,
+    IndicatorsResponse,
+    QuoteResponse,
+)
+
 router = APIRouter()
 
 
@@ -56,3 +63,17 @@ def get_history(
         count=len(candles),
         candles=candles,
     )
+
+
+@router.get(
+    "/assets/{symbole}/indicators",
+    response_model=IndicatorsResponse,
+    summary="Indicateurs techniques (MA20, MA50, RSI14, MACD, Bollinger)",
+)
+def get_indicators(
+    symbole: str,
+    period: str = Query("6mo", description="6mo, 1y, 2y, 5y, max"),
+    db: Session = Depends(get_db),
+    _: Utilisateur = Depends(get_current_user),
+):
+    return market_service.get_indicators(db, symbole, period)

@@ -30,3 +30,17 @@ class PredictionHistoryItem(BaseModel):
     date: datetime
 
     model_config = {"from_attributes": True}
+
+
+class GlobalFeatureImportance(BaseModel):
+    variable: str
+    importance_moyenne: float
+    importance_pct: float
+
+
+class GlobalImportanceResponse(BaseModel):
+    symbole: str
+    n_samples: int
+    modele: str
+    features: list[GlobalFeatureImportance]
+    interpretation: str
