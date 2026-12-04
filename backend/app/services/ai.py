@@ -292,3 +292,76 @@ def invalidate_cache(symbole: str | None = None) -> int:
     existed = symbole in _MODEL_CACHE
     _MODEL_CACHE.pop(symbole, None)
     return 1 if existed else 0
+
+
+def global_importance(
+    db: Session, actif_symbole: str, n_samples: int = 100
+) -> dict:
+    """
+    Importance globale des features : moyenne des |SHAP| sur N échantillons.
+    Complète les explications locales (top 5 par prédiction).
+    """
+    actif = db.query(Actif).filter(Actif.symbole == actif_symbole).first()
+    if not actif:
+        raise HTTPException(404, f"Actif inconnu : {actif_symbole}")
+
+    model, accuracy = _get_or_train_model(db, actif)
+
+    df = _load_dataframe(db, actif, min_rows=_MIN_PREDICT_ROWS)
+    if df is None:
+        raise HTTPException(503, "Données insuffisantes")
+
+    df_clean = df.dropna(subset=FEATURES)
+    if len(df_clean) < n_samples:
+        n_samples = len(df_clean)
+    if n_samples < 10:
+        raise HTTPException(
+            503,
+            f"Pas assez d'échantillons pour l'importance globale "
+            f"({n_samples}, 10 minimum)",
+        )
+
+    # Prend les N dernières lignes
+    X_sample = df_clean[FEATURES].iloc[-n_samples:].astype(float)
+
+    explainer = shap.TreeExplainer(model)
+    sv = explainer.shap_values(X_sample)
+    if isinstance(sv, list):
+        sv = sv[1]
+    sv = np.asarray(sv)
+    if sv.ndim == 3:
+        sv = sv[:, :, 1]
+
+    # Moyenne des |contributions| par feature
+    mean_abs = np.abs(sv).mean(axis=0)
+    total = float(mean_abs.sum()) or 1.0
+
+    pairs = sorted(
+        zip(FEATURES, mean_abs),
+        key=lambda t: -float(t[1]),
+    )
+
+    features = [
+        {
+            "variable": var,
+            "importance_moyenne": round(float(val), 6),
+            "importance_pct": round(float(val) / total * 100, 2),
+        }
+        for var, val in pairs
+    ]
+
+    top = features[0]
+    interpretation = (
+        f"Sur les {n_samples} dernières observations de {actif.symbole}, "
+        f"la variable la plus influente est « {top['variable']} » "
+        f"({top['importance_pct']:.1f}% de l'importance totale). "
+        f"Accuracy sur l'échantillon d'entraînement : {accuracy:.1%}."
+    )
+
+    return {
+        "symbole": actif.symbole,
+        "n_samples": n_samples,
+        "modele": MODEL_NAME,
+        "features": features,
+        "interpretation": interpretation,
+    }

@@ -2,6 +2,7 @@ from datetime import datetime
 from decimal import Decimal
 
 import numpy as np
+import pandas as pd
 import shap
 from fastapi import HTTPException, status
 from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
@@ -54,6 +55,7 @@ BASE_SEVERITY = {
 FEATURES = [
     "age", "sexe_m", "profession_risque", "marie",
     "revenu_annuel", "type_auto", "type_habitation", "type_vie", "type_sante",
+    "duree_mois", "franchise",
 ]
 
 _MODELS_CACHE: dict | None = None
@@ -62,10 +64,14 @@ _MODELS_CACHE: dict | None = None
 # ----------------------------------------------------------------------
 # Simulateur actuariel (coefficients de sensibilité documentés)
 # ----------------------------------------------------------------------
-def _compute_freq(age: int, sexe_m: bool, prof_risque: bool, marie: bool,
-                  type_assurance: TypeAssurance) -> float:
+def _compute_freq(
+    age: int, sexe_m: bool, prof_risque: bool, marie: bool,
+    type_assurance: TypeAssurance, duree_mois: int, franchise: float,
+) -> float:
     base = BASE_FREQ[type_assurance]
     f = 1.0
+
+    # Profil
     if type_assurance == TypeAssurance.AUTO:
         if age < 25:
             f *= 1.5
@@ -84,16 +90,31 @@ def _compute_freq(age: int, sexe_m: bool, prof_risque: bool, marie: bool,
         f *= 1.4
     if marie:
         f *= 0.9
+
+    # Paramètres du contrat
+    # Contrat plus long → exposition cumulée plus grande (léger effet sur la fréquence annualisée)
+    f *= 1.0 + (duree_mois - 12) * 0.005  # 24 mois → +6 %, 60 → +24 %
+
+    # Franchise → moins de petits sinistres déclarés
+    f *= max(0.4, 1.0 - franchise / 10000.0)  # 5000 € → -50 %, 10000 €+ → -60 %
+
     return min(base * f, 0.95)
 
 
-def _compute_severity(age: int, revenu: float, type_assurance: TypeAssurance) -> float:
+def _compute_severity(
+    age: int, revenu: float, type_assurance: TypeAssurance, franchise: float,
+) -> float:
     base = BASE_SEVERITY[type_assurance]
     s = 1.0
     if type_assurance == TypeAssurance.AUTO and age < 25:
         s *= 1.3
     if type_assurance == TypeAssurance.VIE and revenu > 50000:
         s *= 1.5
+
+    # Franchise élevée → les petits sinistres sont absorbés, la sévérité moyenne
+    # des sinistres restants augmente (effet de sélection)
+    s *= 1.0 + min(0.5, franchise / 20000.0)  # 5000 € → +25 %, cap +50 %
+
     return base * s
 
 
@@ -114,8 +135,13 @@ def _generate_training_data(n: int = 4000) -> tuple[np.ndarray, np.ndarray, np.n
         revenu = float(rng.uniform(10000, 120000))
         typ = types[int(rng.integers(0, 4))]
 
-        freq = _compute_freq(age, bool(sexe_m), bool(prof_risque), bool(marie), typ)
-        sev = _compute_severity(age, revenu, typ)
+        # Nouveaux paramètres du contrat
+        duree_mois = int(rng.integers(1, 121))           # 1 à 120 mois
+        franchise = float(rng.uniform(0, 5000))           # 0 à 5000 €
+
+        freq = _compute_freq(age, bool(sexe_m), bool(prof_risque), bool(marie),
+                             typ, duree_mois, franchise)
+        sev = _compute_severity(age, revenu, typ, franchise)
 
         survenu = int(rng.random() < freq)
 
@@ -126,6 +152,8 @@ def _generate_training_data(n: int = 4000) -> tuple[np.ndarray, np.ndarray, np.n
             1.0 if typ == TypeAssurance.HABITATION else 0.0,
             1.0 if typ == TypeAssurance.VIE else 0.0,
             1.0 if typ == TypeAssurance.SANTE else 0.0,
+            float(duree_mois),   # ← nouvelle
+            float(franchise),    # ← nouvelle
         ]
 
         X_rows.append(feat)
@@ -142,7 +170,6 @@ def _generate_training_data(n: int = 4000) -> tuple[np.ndarray, np.ndarray, np.n
         np.array(X_reg_rows, dtype=float),
         np.array(y_reg, dtype=float),
     )
-
 
 def _get_models() -> dict:
     global _MODELS_CACHE
@@ -170,7 +197,10 @@ def _get_models() -> dict:
 # ----------------------------------------------------------------------
 # Prédiction
 # ----------------------------------------------------------------------
-def _build_features(assure: Assure, type_assurance: TypeAssurance) -> np.ndarray:
+def _build_features(
+    assure: Assure, type_assurance: TypeAssurance,
+    duree_mois: int = 12, franchise: float = 0.0,
+) -> np.ndarray:
     return np.array([[
         float(assure.age),
         1.0 if assure.sexe == Sexe.M else 0.0,
@@ -181,8 +211,9 @@ def _build_features(assure: Assure, type_assurance: TypeAssurance) -> np.ndarray
         1.0 if type_assurance == TypeAssurance.HABITATION else 0.0,
         1.0 if type_assurance == TypeAssurance.VIE else 0.0,
         1.0 if type_assurance == TypeAssurance.SANTE else 0.0,
+        float(duree_mois),   # ← nouvelle
+        float(franchise),    # ← nouvelle
     ]])
-
 
 def _shap_top5(classifier, X_row: np.ndarray) -> list[tuple[str, float, float]]:
     explainer = shap.TreeExplainer(classifier)
@@ -200,9 +231,12 @@ def _shap_top5(classifier, X_row: np.ndarray) -> list[tuple[str, float, float]]:
     return [(v, float(c), float(val)) for v, c, val in pairs]
 
 
-def compute_prime(assure: Assure, type_assurance: TypeAssurance) -> dict:
+def compute_prime(
+    assure: Assure, type_assurance: TypeAssurance,
+    duree_mois: int = 12, franchise: float = 0.0,
+) -> dict:
     models = _get_models()
-    X = _build_features(assure, type_assurance)
+    X = _build_features(assure, type_assurance, duree_mois, franchise)
 
     proba = float(models["classifier"].predict_proba(X)[0][1])
     severite = float(models["regressor"].predict(X)[0])
@@ -284,13 +318,18 @@ def create_contrat(db: Session, user: Utilisateur, payload) -> ContratResponse:
     _ensure_owner(assure, user)
 
     type_assurance = TypeAssurance(payload.type_assurance)
-    result = compute_prime(assure, type_assurance)
+    result = compute_prime(
+        assure, type_assurance,
+        duree_mois=payload.duree_mois,
+        franchise=payload.franchise,
+    )
 
     contrat = ContratAssurance(
         assure_id=assure.id,
         type_assurance=type_assurance,
         duree_mois=payload.duree_mois,
         garanties=payload.garanties,
+        franchise=Decimal(str(payload.franchise)),
         prime_annuelle=Decimal(str(round(result["prime_commerciale"], 2))),
     )
     db.add(contrat)
@@ -500,6 +539,7 @@ def _to_contrat_response(
         type_assurance=c.type_assurance.value,
         duree_mois=c.duree_mois,
         garanties=c.garanties,
+        franchise=float(c.franchise),
         prime_annuelle=float(c.prime_annuelle),
         date_debut=c.date_debut,
         actif=c.actif,
@@ -515,3 +555,222 @@ def _to_contrat_response(
             "Ne remplace pas un tarif réglementaire."
         ),
     )
+
+def simuler(db: Session, payload) -> dict:
+    """
+    Calcule une prime sans rien persister.
+    Utile pour une démo interactive (sliders Streamlit).
+    """
+    # Objet Assure non attaché : on ne commit pas, on s'en sert juste pour build_features
+    assure_tmp = Assure(
+        utilisateur_id=0,  # valeur bidon, jamais persistée
+        nom="simulation",
+        age=payload.age,
+        sexe=Sexe(payload.sexe),
+        profession_risque=payload.profession_risque,
+        situation_familiale=SituationFamiliale(payload.situation_familiale),
+        revenu_annuel=Decimal(str(payload.revenu_annuel)),
+    )
+    type_assurance = TypeAssurance(payload.type_assurance)
+    return compute_prime(
+        assure_tmp, type_assurance,
+        duree_mois=payload.duree_mois,
+        franchise=payload.franchise,
+    )
+
+def update_sinistre_statut(
+    db: Session, user: Utilisateur, sinistre_id: int, new_statut: str
+) -> SinistreResponse:
+    sinistre = (
+        db.query(Sinistre)
+        .options(joinedload(Sinistre.contrat).joinedload(ContratAssurance.assure))
+        .filter(Sinistre.id == sinistre_id)
+        .first()
+    )
+    if not sinistre:
+        raise HTTPException(404, f"Sinistre {sinistre_id} introuvable")
+    _ensure_owner(sinistre.contrat.assure, user)
+
+    try:
+        sinistre.statut = StatutSinistre(new_statut)
+    except ValueError:
+        raise HTTPException(
+            400,
+            f"Statut invalide : {new_statut}. "
+            f"Choix : DECLARE, EN_COURS, INDEMNISE, REJETE",
+        )
+
+    db.commit()
+    db.refresh(sinistre)
+    return SinistreResponse.model_validate(sinistre)
+
+def get_indicators(
+    db: Session, symbole: str, period: str = "6mo"
+) -> dict:
+    """
+    Calcule les indicateurs techniques sur l'historique OHLCV.
+    Retourne des séries alignées sur les dates.
+    """
+    actif = get_asset(db, symbole)
+    if period not in _PERIODS:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Période invalide. Choix : {', '.join(_PERIODS.keys())}",
+        )
+
+    # S'assure qu'on a bien 6mo minimum pour la MA50 et le MACD
+    lookback_period = period if period in ("6mo", "1y", "2y", "5y", "max") else "6mo"
+    candles = get_history(db, symbole, lookback_period)
+
+    if len(candles) < 50:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"Pas assez de données pour {symbole} ({len(candles)} points, 50 minimum)",
+        )
+
+    df = pd.DataFrame(
+        [(c.date, float(c.cloture)) for c in candles if c.cloture is not None],
+        columns=["date", "close"],
+    ).set_index("date")
+
+    # --- Moyennes mobiles ---
+    df["ma20"] = df["close"].rolling(20).mean()
+    df["ma50"] = df["close"].rolling(50).mean()
+
+    # --- RSI 14 ---
+    delta = df["close"].diff()
+    gain = delta.where(delta > 0, 0).rolling(14).mean()
+    loss = (-delta.where(delta < 0, 0)).rolling(14).mean()
+    rs = gain / loss.replace(0, np.nan)
+    df["rsi14"] = 100 - (100 / (1 + rs))
+
+    # --- MACD (12, 26, 9) ---
+    ema12 = df["close"].ewm(span=12, adjust=False).mean()
+    ema26 = df["close"].ewm(span=26, adjust=False).mean()
+    df["macd"] = ema12 - ema26
+    df["macd_signal"] = df["macd"].ewm(span=9, adjust=False).mean()
+
+    # --- Bollinger (20, 2σ) ---
+    df["bb_mid"] = df["close"].rolling(20).mean()
+    df["bb_std"] = df["close"].rolling(20).std()
+    df["bb_high"] = df["bb_mid"] + 2 * df["bb_std"]
+    df["bb_low"] = df["bb_mid"] - 2 * df["bb_std"]
+
+    def _series(col: str) -> list[dict]:
+        return [
+            {"date": idx, "valeur": (None if pd.isna(val) else round(float(val), 6))}
+            for idx, val in df[col].items()
+        ]
+
+    return {
+        "symbole": symbole,
+        "period": lookback_period,
+        "ma20": _series("ma20"),
+        "ma50": _series("ma50"),
+        "rsi14": _series("rsi14"),
+        "macd": _series("macd"),
+        "macd_signal": _series("macd_signal"),
+        "bollinger": [
+            {
+                "date": idx,
+                "haut": None if pd.isna(row["bb_high"]) else round(float(row["bb_high"]), 6),
+                "milieu": None if pd.isna(row["bb_mid"]) else round(float(row["bb_mid"]), 6),
+                "bas": None if pd.isna(row["bb_low"]) else round(float(row["bb_low"]), 6),
+            }
+            for idx, row in df.iterrows()
+        ],
+    }
+
+
+def provisionnement(db: Session, user: Utilisateur) -> dict:
+    """
+    Provisionnement actuariel :
+    - pertes attendues sur contrats actifs (prime pure cumulée)
+    - sinistres déclarés non encore payés (DECLARE ou EN_COURS)
+    """
+    assures = db.query(Assure).filter(Assure.utilisateur_id == user.id).all()
+    if not assures:
+        return {
+            "nb_contrats_actifs": 0,
+            "prime_pure_totale": 0.0,
+            "sinistres_declares_non_payes": 0.0,
+            "provision_totale": 0.0,
+            "par_type": [],
+            "avertissement": "Aucun assuré enregistré.",
+        }
+
+    assure_ids = [a.id for a in assures]
+    contrats = (
+        db.query(ContratAssurance)
+        .options(
+            joinedload(ContratAssurance.predictions),
+            joinedload(ContratAssurance.sinistres),
+        )
+        .filter(
+            ContratAssurance.assure_id.in_(assure_ids),
+            ContratAssurance.actif.is_(True),
+        )
+        .all()
+    )
+
+    if not contrats:
+        return {
+            "nb_contrats_actifs": 0,
+            "prime_pure_totale": 0.0,
+            "sinistres_declares_non_payes": 0.0,
+            "provision_totale": 0.0,
+            "par_type": [],
+            "avertissement": "Aucun contrat actif.",
+        }
+
+    # Agrégation par type
+    par_type_dict: dict[str, dict] = {}
+    total_prime_pure = 0.0
+    total_non_payes = 0.0
+
+    for c in contrats:
+        k = c.type_assurance.value
+        if k not in par_type_dict:
+            par_type_dict[k] = {
+                "type_assurance": k,
+                "nb_contrats_actifs": 0,
+                "prime_pure_totale": 0.0,
+                "sinistres_declares_non_payes": 0.0,
+            }
+
+        par_type_dict[k]["nb_contrats_actifs"] += 1
+
+        # Prime pure annuelle du contrat (dernière prédiction)
+        if c.predictions:
+            pp = float(c.predictions[-1].prime_pure)
+            par_type_dict[k]["prime_pure_totale"] += pp
+            total_prime_pure += pp
+
+        # Sinistres déclarés non payés
+        for s in c.sinistres:
+            if s.statut in (StatutSinistre.DECLARE, StatutSinistre.EN_COURS):
+                montant = float(s.montant)
+                par_type_dict[k]["sinistres_declares_non_payes"] += montant
+                total_non_payes += montant
+
+    items = []
+    for v in par_type_dict.values():
+        v["prime_pure_totale"] = round(v["prime_pure_totale"], 2)
+        v["sinistres_declares_non_payes"] = round(v["sinistres_declares_non_payes"], 2)
+        v["provision_totale"] = round(
+            v["prime_pure_totale"] + v["sinistres_declares_non_payes"], 2
+        )
+        items.append(v)
+
+    return {
+        "nb_contrats_actifs": len(contrats),
+        "prime_pure_totale": round(total_prime_pure, 2),
+        "sinistres_declares_non_payes": round(total_non_payes, 2),
+        "provision_totale": round(total_prime_pure + total_non_payes, 2),
+        "par_type": items,
+        "avertissement": (
+            "Provisionnement pédagogique : pertes attendues sur contrats actifs "
+            "(prime pure cumulée) + sinistres déclarés non payés. "
+            "N'intègre pas les provisions mathématiques de long terme."
+        ),
+    }

@@ -1,0 +1,145 @@
+.markets-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.eyebrow {
+  margin-bottom: 4px;
+  color: var(--text-dim);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.markets-heading h1 {
+  font-family: var(--font-display);
+  font-size: clamp(28px, 3vw, 32px);
+  font-weight: 600;
+}
+
+.markets-filters {
+  display: flex;
+  width: min(100%, 520px);
+  gap: 8px;
+}
+
+.markets-filters > label:last-child {
+  width: 180px;
+}
+
+.market-search {
+  display: flex;
+  min-width: 200px;
+  flex: 1;
+  align-items: center;
+  gap: 7px;
+  padding-left: 9px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-ctl);
+  background: var(--surface-alt);
+  color: var(--text-dim);
+}
+
+.market-search:focus-within {
+  border-color: var(--sceptre);
+  outline: 2px solid var(--sceptre);
+  outline-offset: 1px;
+}
+
+.market-search input {
+  min-height: 34px;
+  padding-left: 0;
+  border: 0;
+  background: transparent;
+  outline: 0;
+}
+
+.market-search input:focus {
+  outline: 0;
+}
+
+.market-quote-skeleton {
+  width: 110px;
+}
+
+.market-source-skeleton {
+  width: 70px;
+}
+
+.market-variation-skeleton {
+  width: 86px;
+}
+
+.market-favorite {
+  display: inline-grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-ctl);
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+.market-favorite:hover,
+.market-favorite.is-active {
+  color: var(--sceptre);
+}
+
+.market-variation-unavailable {
+  color: var(--text-dim);
+}
+
+.markets-favorites-empty .state-box {
+  min-height: 42px;
+  flex-direction: row;
+  justify-content: flex-start;
+  padding: 2px 0;
+  text-align: left;
+}
+
+.market-quote-error {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-dim);
+}
+
+.market-quote-error .icon-button {
+  width: 24px;
+  height: 24px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  text-wrap: nowrap;
+  clip-path: inset(50%);
+}
+
+@media (max-width: 760px) {
+  .markets-heading {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .markets-filters {
+    width: 100%;
+  }
+}
+
+@media (max-width: 480px) {
+  .markets-filters {
+    flex-direction: column;
+  }
+
+  .markets-filters > label:last-child {
+    width: 100%;
+  }
+}

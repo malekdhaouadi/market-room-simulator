@@ -13,6 +13,7 @@ class Niveau(str, enum.Enum):
 
 class TypeActif(str, enum.Enum):
     ACTION = "ACTION"
+    INDICE = "INDICE"
     DEVISE = "DEVISE"
     MATIERE_PREMIERE = "MATIERE_PREMIERE"
     OBLIGATION = "OBLIGATION"

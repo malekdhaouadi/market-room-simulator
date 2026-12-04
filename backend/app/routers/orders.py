@@ -83,3 +83,14 @@ def cancel_order(
 ):
     ordre = orders_service.cancel_order(db, current, order_id)
     return _to_response(ordre)
+
+
+@router.post(
+    "/check-pending",
+    summary="Exécuter les ordres limites dont le prix est atteint",
+)
+def check_pending(
+    db: Session = Depends(get_db),
+    current: Utilisateur = Depends(get_current_user),
+):
+    return orders_service.check_pending_orders(db, current)

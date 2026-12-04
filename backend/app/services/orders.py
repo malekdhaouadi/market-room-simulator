@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 from decimal import Decimal
 
 from fastapi import HTTPException, status
+from sqlalchemy import or_
 from sqlalchemy.orm import Session, joinedload
 
 from app.models import Actif, JournalAudit, Ordre, Portefeuille, Position, TransactionOrdre, Utilisateur
@@ -101,6 +102,19 @@ def pass_order(
                     status_code=status.HTTP_400_BAD_REQUEST,
                     detail=f"Solde insuffisant : {float(total_cost):.2f} requis, "
                            f"solde disponible {float(solde):.2f}",
+                )
+                        
+            if risk_warning and not payload.confirm_risky:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail={
+                        "message": "Transaction risquée : confirmation requise",
+                        "risk_warning": risk_warning,
+                        "montant_total": round(float(montant + frais), 2),
+                        "solde": round(float(solde), 2),
+                        "seuil_pct": float(RISK_THRESHOLD_PCT),
+                        "hint": "Renvoyez la requête avec confirm_risky=true pour valider",
+                    },
                 )
 
             ordre = Ordre(
@@ -273,3 +287,215 @@ def cancel_order(db: Session, user: Utilisateur, order_id: int) -> Ordre:
     db.commit()
     db.refresh(ordre)
     return ordre
+
+
+def check_pending_orders(db: Session, user: Utilisateur) -> dict:
+    """
+    Parcourt les ordres EN_ATTENTE de l'utilisateur et exécute
+    ceux dont le prix limite est atteint.
+    """
+    portfolio = _get_portefeuille(db, user)
+    pending = (
+        db.query(Ordre)
+        .options(joinedload(Ordre.actif))
+        .filter(
+            Ordre.portefeuille_id == portfolio.id,
+            Ordre.statut == StatutOrdre.EN_ATTENTE,
+            Ordre.type == TypeOrdre.LIMITE,
+        )
+        .all()
+    )
+
+    executed = 0
+    cancelled = 0
+    still_pending = 0
+
+    for ordre in pending:
+        try:
+            price_now, _ = get_quote(ordre.actif.symbole)
+        except HTTPException:
+            still_pending += 1
+            continue
+
+        price_d = Decimal(str(price_now))
+        limit = Decimal(str(ordre.prix_limite))
+        qty = Decimal(str(ordre.quantite))
+        montant = qty * price_d
+        frais = montant * FRAIS_PCT
+
+        should_execute = False
+        if ordre.sens == SensOrdre.ACHAT and price_d <= limit:
+            should_execute = True
+        elif ordre.sens == SensOrdre.VENTE and price_d >= limit:
+            should_execute = True
+
+        if not should_execute:
+            still_pending += 1
+            continue
+
+        solde = Decimal(str(portfolio.solde))
+
+        if ordre.sens == SensOrdre.ACHAT:
+            total = montant + frais
+            if solde < total:
+                ordre.statut = StatutOrdre.REJETE
+                db.add(JournalAudit(
+                    utilisateur_id=user.id,
+                    action="ORDER_REJECTED",
+                    details=f"AUTO limit #{ordre.id} achat : solde insuffisant",
+                ))
+                cancelled += 1
+                continue
+
+            ordre.statut = StatutOrdre.EXECUTE
+            db.add(TransactionOrdre(
+                ordre_id=ordre.id,
+                prix_execution=price_d,
+                quantite=qty,
+                frais=frais,
+            ))
+            portfolio.solde = solde - total
+
+            position = _get_open_position(db, portfolio.id, ordre.actif_id)
+            if position:
+                old_qty = Decimal(str(position.quantite))
+                old_avg = Decimal(str(position.prix_moyen))
+                new_qty = old_qty + qty
+                new_avg = (old_qty * old_avg + montant) / new_qty
+                position.quantite = new_qty
+                position.prix_moyen = new_avg
+            else:
+                db.add(Position(
+                    portefeuille_id=portfolio.id,
+                    actif_id=ordre.actif_id,
+                    quantite=qty,
+                    prix_moyen=price_d,
+                    ouverte=True,
+                ))
+
+        else:  # VENTE
+            position = _get_open_position(db, portfolio.id, ordre.actif_id)
+            if not position or Decimal(str(position.quantite)) < qty:
+                ordre.statut = StatutOrdre.REJETE
+                cancelled += 1
+                continue
+
+            ordre.statut = StatutOrdre.EXECUTE
+            db.add(TransactionOrdre(
+                ordre_id=ordre.id,
+                prix_execution=price_d,
+                quantite=qty,
+                frais=frais,
+            ))
+            portfolio.solde = solde + montant - frais
+
+            new_qty = Decimal(str(position.quantite)) - qty
+            if new_qty <= 0:
+                position.quantite = 0
+                position.ouverte = False
+                position.date_fermeture = datetime.now(timezone.utc)
+            else:
+                position.quantite = new_qty
+
+        db.add(JournalAudit(
+            utilisateur_id=user.id,
+            action="ORDER_AUTO_EXECUTED",
+            details=f"Ordre limite #{ordre.id} exécuté @ {float(price_d):.2f}",
+        ))
+        executed += 1
+
+    db.commit()
+    return {
+        "executed": executed,
+        "cancelled": cancelled,
+        "still_pending": still_pending,
+        "total_processed": len(pending),
+    }
+
+
+def check_protections(db: Session, user: Utilisateur) -> dict:
+    """
+    Parcourt les positions ouvertes de l'utilisateur et ferme
+    celles dont le stop-loss ou le take-profit est atteint.
+    """
+    portfolio = _get_portefeuille(db, user)
+    positions = (
+        db.query(Position)
+        .options(joinedload(Position.actif))
+        .filter(
+            Position.portefeuille_id == portfolio.id,
+            Position.ouverte.is_(True),
+            Position.quantite > 0,
+            or_(Position.stop_loss.isnot(None), Position.take_profit.isnot(None)),
+        )
+        .all()
+    )
+
+    closed_sl = 0
+    closed_tp = 0
+
+    for position in positions:
+        try:
+            price_now, _ = get_quote(position.actif.symbole)
+        except HTTPException:
+            continue
+
+        price_d = Decimal(str(price_now))
+        reason = None
+
+        if position.stop_loss is not None and price_d <= Decimal(str(position.stop_loss)):
+            reason = "STOP_LOSS"
+        elif position.take_profit is not None and price_d >= Decimal(str(position.take_profit)):
+            reason = "TAKE_PROFIT"
+
+        if not reason:
+            continue
+
+        qty = Decimal(str(position.quantite))
+        montant = qty * price_d
+        frais = montant * FRAIS_PCT
+        solde = Decimal(str(portfolio.solde))
+
+        ordre_auto = Ordre(
+            portefeuille_id=portfolio.id,
+            actif_id=position.actif_id,
+            sens=SensOrdre.VENTE,
+            type=TypeOrdre.MARCHE,
+            quantite=qty,
+            statut=StatutOrdre.EXECUTE,
+        )
+        db.add(ordre_auto)
+        db.flush()
+
+        db.add(TransactionOrdre(
+            ordre_id=ordre_auto.id,
+            prix_execution=price_d,
+            quantite=qty,
+            frais=frais,
+        ))
+
+        portfolio.solde = solde + montant - frais
+        position.quantite = 0
+        position.ouverte = False
+        position.date_fermeture = datetime.now(timezone.utc)
+
+        db.add(JournalAudit(
+            utilisateur_id=user.id,
+            action=f"POSITION_{reason}",
+            details=(
+                f"Position #{position.id} {position.actif.symbole} "
+                f"fermée @ {float(price_d):.2f} ({reason})"
+            ),
+        ))
+
+        if reason == "STOP_LOSS":
+            closed_sl += 1
+        else:
+            closed_tp += 1
+
+    db.commit()
+    return {
+        "checked": len(positions),
+        "closed_stop_loss": closed_sl,
+        "closed_take_profit": closed_tp,
+    }

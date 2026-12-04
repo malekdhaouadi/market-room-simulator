@@ -20,7 +20,7 @@ passlib[bcrypt]==1.7.4
 bcrypt==4.0.1
 
 # Données de marché
-yfinance==0.2.50
+yfinance>=0.2.66
 pandas==2.2.3
 numpy==2.1.3
 

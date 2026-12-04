@@ -5,14 +5,10 @@ from app.database import get_db
 from app.dependencies import get_current_user
 from app.models import Utilisateur
 from app.schemas.assurance import (
-    AssureCreate,
-    AssureResponse,
-    ContratCreate,
-    ContratResponse,
-    RentabiliteResponse,
-    SinistreCreate,
-    SinistreResponse,
-    StatsAssuranceResponse,
+    AssureCreate, AssureResponse, ContratCreate, ContratResponse,
+    ProvisionnementResponse, RentabiliteResponse, ShapFeature,
+    SimulerRequest, SimulerResponse, SinistreCreate, SinistreResponse,
+    StatsAssuranceResponse, StatutSinistreUpdate,
 )
 from app.services import assurance as assurance_service
 
@@ -78,6 +74,36 @@ def declare_sinistre(
     return assurance_service.declare_sinistre(db, current, contrat_id, payload)
 
 
+@router.post(
+    "/simuler",
+    response_model=SimulerResponse,
+    summary="Simuler une prime sans créer de contrat (mode interactif)",
+)
+def simuler(
+    payload: SimulerRequest,
+    db: Session = Depends(get_db),
+    _: Utilisateur = Depends(get_current_user),
+):
+    result = assurance_service.simuler(db, payload)
+    return SimulerResponse(
+        type_assurance=payload.type_assurance,
+        probabilite_sinistre=round(result["probabilite_sinistre"], 4),
+        severite_estimee=round(result["severite_estimee"], 2),
+        prime_pure=round(result["prime_pure"], 2),
+        prime_commerciale=round(result["prime_commerciale"], 2),
+        marge_estimee=round(result["marge_estimee"], 2),
+        explications=[
+            ShapFeature(variable=v, contribution=round(c, 6), valeur=round(val, 4))
+            for v, c, val in result["shap"]
+        ],
+        avertissement=(
+            "Prime calculée par un modèle actuariel pédagogique "
+            "(fréquence × sévérité + chargement). "
+            "Ne remplace pas un tarif réglementaire."
+        ),
+    )
+
+
 @router.get(
     "/contrats/{contrat_id}/sinistres",
     response_model=list[SinistreResponse],
@@ -114,3 +140,30 @@ def stats(
     current: Utilisateur = Depends(get_current_user),
 ):
     return assurance_service.stats_globales(db, current)
+
+
+@router.patch(
+    "/sinistres/{sinistre_id}/statut",
+    response_model=SinistreResponse,
+    summary="Changer le statut d'un sinistre (déclaré, indemnisé, rejeté…)",
+)
+def update_sinistre_statut(
+    sinistre_id: int,
+    payload: StatutSinistreUpdate,
+    db: Session = Depends(get_db),
+    current: Utilisateur = Depends(get_current_user),
+):
+    return assurance_service.update_sinistre_statut(
+        db, current, sinistre_id, payload.statut
+    )
+
+@router.get(
+    "/provisionnement",
+    response_model=ProvisionnementResponse,
+    summary="Provisionnement actuariel (pertes attendues + sinistres en cours)",
+)
+def provisionnement(
+    db: Session = Depends(get_db),
+    current: Utilisateur = Depends(get_current_user),
+):
+    return assurance_service.provisionnement(db, current)
