@@ -1,0 +1,41 @@
+:root {
+  --cream: #F5EFC6;
+  --sceptre: #4D0E12;
+  --cerulean: #A5BCD6;
+  --soil: #4A2E27;
+  --java: #231815;
+  --success: #52745B;
+  --danger: #A34B42;
+  --cerulean-dark: color-mix(in srgb, var(--cerulean) 60%, var(--java));
+
+  --bg: var(--cream);
+  --surface: color-mix(in srgb, var(--cerulean) 38%, var(--cream));
+  --surface-warm: color-mix(in srgb, var(--cerulean) 22%, var(--cream));
+  --surface-alt: color-mix(in srgb, var(--cerulean) 55%, var(--cream));
+  --surface-strong: var(--cerulean);
+  --text: var(--java);
+  --text-dim: color-mix(in srgb, var(--soil) 85%, var(--cerulean));
+  --text-on-dark: var(--cream);
+  --border: color-mix(in srgb, var(--soil) 22%, var(--cerulean));
+  --border-strong: color-mix(in srgb, var(--soil) 45%, var(--cerulean));
+  --success-soft: color-mix(in srgb, var(--success) 12%, var(--cream));
+  --danger-soft: color-mix(in srgb, var(--danger) 12%, var(--cream));
+  --info-soft: color-mix(in srgb, var(--cerulean) 40%, var(--cream));
+  --success-on-dark: color-mix(in srgb, var(--success) 45%, var(--cream));
+  --danger-on-dark: color-mix(in srgb, var(--danger) 35%, var(--cream));
+  --sceptre-hover: color-mix(in srgb, var(--sceptre) 85%, var(--java));
+  --overlay: color-mix(in srgb, var(--java) 55%, transparent);
+  --dark-border: color-mix(in srgb, var(--cream) 18%, transparent);
+  --auth-line: color-mix(in srgb, var(--cream) 6%, transparent);
+  --chart-grid: color-mix(in srgb, var(--soil) 14%, transparent);
+  --chart-area: color-mix(in srgb, var(--sceptre) 12%, transparent);
+  --chart-volume: color-mix(in srgb, var(--cerulean) 40%, transparent);
+  --shadow: 0 1px 2px rgba(35,24,21,0.05);
+
+  --radius-card: 12px;
+  --radius-ctl: 8px;
+  --font-display: "DM Sans Variable", system-ui, sans-serif;
+  --font-ui-heading: "DM Sans Variable", system-ui, sans-serif;
+  --font-ui: "Inter Variable", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", monospace;
+}

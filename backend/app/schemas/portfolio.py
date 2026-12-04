@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 
 from pydantic import BaseModel, Field
 
@@ -32,6 +32,22 @@ class PortfolioResponse(BaseModel):
     performance_pct: float
     nombre_positions_ouvertes: int
     positions: list[PositionResponse]
+
+
+class PortfolioHistoryPoint(BaseModel):
+    date: date
+    solde: float
+    valeur_positions: float
+    valeur_totale: float
+    plus_value_totale: float
+    performance_pct: float
+    nombre_positions_ouvertes: int
+
+
+class PortfolioHistoryResponse(BaseModel):
+    period: str
+    count: int
+    points: list[PortfolioHistoryPoint]
 
 
 class ProtectionUpdate(BaseModel):

@@ -1,3 +1,5 @@
+from datetime import date
+
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
@@ -5,6 +7,7 @@ from app.database import get_db
 from app.dependencies import get_current_user
 from app.models import Utilisateur
 from app.schemas.portfolio import (
+    PortfolioHistoryResponse,
     PortfolioResponse,
     PositionResponse,
     ProtectionUpdate,
@@ -25,6 +28,30 @@ def get_portfolio(
     current: Utilisateur = Depends(get_current_user),
 ):
     return portfolio_service.get_portfolio(db, current)
+
+
+@router.get(
+    "/history",
+    response_model=PortfolioHistoryResponse,
+    summary="Historique journalier de la valorisation du portefeuille",
+)
+def get_portfolio_history(
+    period: str = Query(
+        "1mo",
+        description="Période minimale de marché : 1d, 5d, 1mo, 3mo, 6mo, 1y, 2y, 5y, max",
+    ),
+    start_date: date | None = Query(
+        None, description="Date de début incluse (YYYY-MM-DD)"
+    ),
+    end_date: date | None = Query(
+        None, description="Date de fin incluse (YYYY-MM-DD)"
+    ),
+    db: Session = Depends(get_db),
+    current: Utilisateur = Depends(get_current_user),
+):
+    return portfolio_service.get_portfolio_history(
+        db, current, period, start_date, end_date
+    )
 
 
 @router.get(

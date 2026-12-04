@@ -1,0 +1,61 @@
+.candle-chart {
+  width: 100%;
+  min-width: 0;
+  height: 340px;
+  background: var(--surface);
+}
+
+.candle-chart-frame {
+  position: relative;
+}
+
+.candle-chart-frame.has-error .candle-chart {
+  visibility: hidden;
+}
+
+.candle-chart-error {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--surface);
+}
+
+.chart-tooltip {
+  display: grid;
+  min-width: 150px;
+  gap: 5px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-ctl);
+  background: var(--surface);
+  color: var(--java);
+}
+
+.chart-tooltip .num,
+.chart-tooltip span {
+  color: var(--java);
+}
+
+.recharts-cartesian-grid-horizontal line,
+.recharts-cartesian-grid-vertical line {
+  stroke: var(--chart-grid);
+}
+
+.chart-tooltip > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.recharts-tooltip-wrapper .recharts-default-tooltip {
+  border: 1px solid var(--border-strong) !important;
+  border-radius: var(--radius-ctl);
+  background: var(--surface) !important;
+  color: var(--java);
+}
+
+.recharts-tooltip-wrapper .recharts-tooltip-item,
+.recharts-tooltip-wrapper .recharts-tooltip-label {
+  color: var(--java) !important;
+}

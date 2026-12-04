@@ -1,0 +1,164 @@
+.market-pulse {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--sceptre);
+  border-radius: var(--radius-card);
+  background: var(--sceptre);
+  color: var(--text-on-dark);
+}
+
+.pulse-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.pulse-header h2 {
+  color: var(--text-on-dark);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+}
+
+.pulse-header .badge-warn {
+  border-color: var(--text-on-dark);
+  background: transparent;
+  color: var(--text-on-dark);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+}
+
+.pulse-indices {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.pulse-index {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+  padding: 9px;
+  border: 1px solid var(--dark-border);
+  border-radius: var(--radius-ctl);
+}
+
+.pulse-name {
+  overflow: hidden;
+  color: var(--text-on-dark);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  text-wrap: nowrap;
+}
+
+.pulse-level {
+  min-height: 34px;
+  overflow: hidden;
+  color: var(--text-on-dark);
+  font-size: 26px;
+  text-overflow: ellipsis;
+}
+
+.pulse-value-skeleton {
+  width: 70%;
+  height: 28px;
+}
+
+.pulse-value-skeleton .skeleton-line {
+  height: 28px;
+}
+
+.pulse-index-footer,
+.pulse-change {
+  display: flex;
+  align-items: center;
+}
+
+.pulse-index-footer {
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pulse-change {
+  gap: 2px;
+  color: var(--text-on-dark);
+  font-size: 12px;
+}
+
+.pulse-change.is-positive {
+  color: var(--success-on-dark);
+}
+
+.pulse-change.is-negative {
+  color: var(--danger-on-dark);
+}
+
+.pulse-spark {
+  width: 72px;
+  height: 26px;
+  color: var(--success-on-dark);
+}
+
+.pulse-spark.is-negative {
+  color: var(--danger-on-dark);
+}
+
+.pulse-spark-empty {
+  width: 72px;
+  height: 26px;
+}
+
+.market-pulse-compact {
+  display: flex;
+  min-height: 42px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 16px;
+  border: 0;
+  border-radius: 0;
+}
+
+.pulse-compact-item {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+}
+
+.pulse-compact-item .pulse-name {
+  color: var(--text-on-dark);
+}
+
+.pulse-compact-item .pulse-level {
+  min-height: 0;
+  font-size: 13px;
+}
+
+.pulse-compact-item .pulse-change {
+  font-size: 11px;
+}
+
+.pulse-compact-skeleton {
+  width: 42px;
+  height: 12px;
+}
+
+.pulse-compact-skeleton .skeleton-line {
+  height: 12px;
+}
+@media (max-width: 760px) {
+  .pulse-indices {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .market-pulse-compact {
+    overflow-x: auto;
+  }
+
+  .pulse-compact-item {
+    flex-shrink: 0;
+  }
+}

@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 import numpy as np
 import pandas as pd
 import yfinance as yf
@@ -15,16 +15,44 @@ _quote_cache: dict[str, tuple[float, datetime]] = {}
 _QUOTE_TTL = timedelta(seconds=60)
 
 DEFAULT_ASSETS: list[tuple[str, str, TypeActif]] = [
-    ("AAPL", "Apple Inc.", TypeActif.ACTION),
-    ("MSFT", "Microsoft Corp.", TypeActif.ACTION),
-    ("TSLA", "Tesla Inc.", TypeActif.ACTION),
-    ("MC.PA", "LVMH", TypeActif.ACTION),
-    ("AIR.PA", "Airbus", TypeActif.ACTION),
-    ("EURUSD=X", "EUR/USD", TypeActif.DEVISE),
-    ("GBPUSD=X", "GBP/USD", TypeActif.DEVISE),
-    ("GC=F", "Or (Gold futures)", TypeActif.MATIERE_PREMIERE),
-    ("CL=F", "Pétrole brut (WTI)", TypeActif.MATIERE_PREMIERE),
-    ("TLT", "iShares 20+ Year Treasury Bond ETF", TypeActif.OBLIGATION),
+    # --- Indices ---
+    ("^FCHI",    "CAC 40",                        TypeActif.INDICE),
+    ("^STOXX50E","Euro Stoxx 50",                 TypeActif.INDICE),
+    ("^GDAXI",   "DAX 40",                        TypeActif.INDICE),
+    ("^FTSE",    "FTSE 100",                      TypeActif.INDICE),
+
+    # --- Actions françaises (CAC 40) ---
+    ("MC.PA",    "LVMH",                          TypeActif.ACTION),
+    ("RMS.PA",   "Hermès",                        TypeActif.ACTION),
+    ("TTE.PA",   "TotalEnergies",                 TypeActif.ACTION),
+    ("OR.PA",    "L'Oréal",                       TypeActif.ACTION),
+    ("SAN.PA",   "Sanofi",                        TypeActif.ACTION),
+    ("AIR.PA",   "Airbus",                        TypeActif.ACTION),
+    ("BNP.PA",   "BNP Paribas",                   TypeActif.ACTION),
+    ("ACA.PA",   "Crédit Agricole",               TypeActif.ACTION),
+    ("GLE.PA",   "Société Générale",              TypeActif.ACTION),
+    ("CS.PA",    "AXA",                           TypeActif.ACTION),
+
+    # --- Actions US (comparaison) ---
+    ("AAPL",     "Apple Inc.",                    TypeActif.ACTION),
+    ("MSFT",     "Microsoft Corp.",               TypeActif.ACTION),
+
+    # --- Devises (focus euro) ---
+    ("EURUSD=X", "EUR/USD",                       TypeActif.DEVISE),
+    ("EURGBP=X", "EUR/GBP",                       TypeActif.DEVISE),
+    ("EURJPY=X", "EUR/JPY",                       TypeActif.DEVISE),
+
+    # --- Matières premières ---
+    ("GC=F",     "Or (Gold futures)",             TypeActif.MATIERE_PREMIERE),
+    ("BZ=F",     "Pétrole Brent",                 TypeActif.MATIERE_PREMIERE),
+    ("CL=F",     "Pétrole WTI",                   TypeActif.MATIERE_PREMIERE),
+
+    # --- Obligations ---
+    ("IBGL.AS",  "iShares Euro Govt Bond",        TypeActif.OBLIGATION),
+    ("TLT",      "iShares 20+ Y Treasury",        TypeActif.OBLIGATION),
+
+    # --- ETF ---
+    ("EWQ",      "iShares MSCI France",           TypeActif.ACTION),
 ]
 
 _PERIODS = {
@@ -38,6 +66,35 @@ _PERIODS = {
     "5y": timedelta(days=1825),
     "max": timedelta(days=365 * 30),
 }
+
+
+def period_for_start_date(
+    start_date: date | None, period: str, end_date: date | None = None
+) -> str:
+    """Choose a supported market period covering the requested inclusive date range."""
+    if period not in _PERIODS:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Période invalide. Choix : {', '.join(_PERIODS.keys())}",
+        )
+    if start_date is None and end_date is not None:
+        start_date = end_date - _PERIODS[period] + timedelta(days=1)
+    if start_date is None:
+        return period
+
+    required = max(
+        _PERIODS[period],
+        datetime.now(timezone.utc).date() - start_date + timedelta(days=1),
+    )
+    if required > _PERIODS["max"]:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="La période demandée ne peut pas dépasser 30 ans",
+        )
+    return next(
+        (name for name, duration in _PERIODS.items() if duration >= required),
+        "max",
+    )
 
 
 def seed_default_assets(db: Session) -> int:
