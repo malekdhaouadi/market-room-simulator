@@ -31,6 +31,7 @@ from app.models.resultat_stress import ResultatStress
 from app.models.scenario_stress import ScenarioStress
 from app.models.transaction_ordre import TransactionOrdre
 from app.models.utilisateur import Utilisateur
+from app.models.apport_capital import ApportCapital
 
 __all__ = [
     "Actif",
@@ -62,4 +63,5 @@ __all__ = [
     "SituationFamiliale",
     "StatutSinistre",
     "TypeAssurance",
+    "ApportCapital",
 ]

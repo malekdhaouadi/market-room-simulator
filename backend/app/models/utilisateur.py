@@ -17,5 +17,10 @@ class Utilisateur(Base):
     niveau = Column(Enum(Niveau, name="niveau_enum"), nullable=False, default=Niveau.DEBUTANT)
     date_creation = Column(DateTime, server_default=func.now(), nullable=False)
 
+    xp_total = Column(Integer, nullable=False, default=0)
+    serie_actuelle = Column(Integer, nullable=False, default=0)
+    dernier_login = Column(DateTime, nullable=True)
+
     portefeuille = relationship("Portefeuille", back_populates="utilisateur", uselist=False)
     journal = relationship("JournalAudit", back_populates="utilisateur")
+    apports = relationship("ApportCapital", back_populates="utilisateur")

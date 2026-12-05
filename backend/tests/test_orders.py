@@ -4,7 +4,10 @@ def test_buy_market_success(client, auth_headers, db, monkeypatch):
     r = client.post(
         "/orders",
         headers=auth_headers,
-        json={"symbole": "AAPL", "sens": "ACHAT", "quantite": 10, "type": "MARCHE"},
+        json={
+            "symbole": "AAPL", "sens": "ACHAT", "quantite": 10,
+            "type": "MARCHE", "confirm_risky": True,   # ← ajouté
+        },
     )
     assert r.status_code == 201, r.text
     body = r.json()
@@ -15,8 +18,8 @@ def test_buy_market_success(client, auth_headers, db, monkeypatch):
     from app.models import Portefeuille, Position
 
     pf = db.query(Portefeuille).first()
-    # 100000 - (10 * 100) - frais 0.1% (=1)
-    assert float(pf.solde) == pytest.approx(98_999.0, rel=1e-3)
+    # 5000 - 1000 - 1 = 3999
+    assert float(pf.solde) == pytest.approx(3_999.0, rel=1e-3)
 
     pos = db.query(Position).filter(Position.ouverte.is_(True)).first()
     assert pos is not None
@@ -60,10 +63,19 @@ def test_sell_without_position(client, auth_headers, monkeypatch):
 def test_buy_then_sell_partial(client, auth_headers, db, monkeypatch):
     monkeypatch.setattr("app.services.orders.get_quote", lambda s: (100.0, "test"))
 
-    client.post("/orders", headers=auth_headers,
-                json={"symbole": "AAPL", "sens": "ACHAT", "quantite": 10, "type": "MARCHE"})
-    r = client.post("/orders", headers=auth_headers,
-                    json={"symbole": "AAPL", "sens": "VENTE", "quantite": 4, "type": "MARCHE"})
+    client.post(
+        "/orders",
+        headers=auth_headers,
+        json={
+            "symbole": "AAPL", "sens": "ACHAT", "quantite": 10,
+            "type": "MARCHE", "confirm_risky": True,   # ← ajouté
+        },
+    )
+    r = client.post(
+        "/orders",
+        headers=auth_headers,
+        json={"symbole": "AAPL", "sens": "VENTE", "quantite": 4, "type": "MARCHE"},
+    )
     assert r.status_code == 201
 
     from app.models import Position

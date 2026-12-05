@@ -8,9 +8,9 @@ def test_risky_order_returns_409_without_confirmation(client, auth_headers, monk
     """Une transaction > 20% du solde sans confirm_risky → 409."""
     monkeypatch.setattr("app.services.orders.get_quote", lambda s: (100.0, "test"))
 
-    # 300 × 100€ = 30 000€ = 30% de 100k → risque
+    # 15 × 100€ = 1500€ = 30% de 5000 → risque (< 5000 donc fonds OK)
     r = client.post("/orders", headers=auth_headers, json={
-        "symbole": "AAPL", "sens": "ACHAT", "quantite": 300, "type": "MARCHE",
+        "symbole": "AAPL", "sens": "ACHAT", "quantite": 15, "type": "MARCHE",
     })
     assert r.status_code == 409, r.text
     body = r.json()["detail"]
@@ -18,13 +18,12 @@ def test_risky_order_returns_409_without_confirmation(client, auth_headers, monk
     assert "risk_warning" in body
     assert body["seuil_pct"] == 20.0
 
-
 def test_risky_order_succeeds_with_confirmation(client, auth_headers, monkeypatch):
     """Avec confirm_risky=true, la même transaction passe."""
     monkeypatch.setattr("app.services.orders.get_quote", lambda s: (100.0, "test"))
 
     r = client.post("/orders", headers=auth_headers, json={
-        "symbole": "AAPL", "sens": "ACHAT", "quantite": 300,
+        "symbole": "AAPL", "sens": "ACHAT", "quantite": 15,
         "type": "MARCHE", "confirm_risky": True,
     })
     assert r.status_code == 201, r.text
@@ -35,8 +34,9 @@ def test_small_order_no_risk_warning(client, auth_headers, monkeypatch):
     """Une transaction < 20% du solde ne déclenche pas la confirmation."""
     monkeypatch.setattr("app.services.orders.get_quote", lambda s: (100.0, "test"))
 
+    # 5 × 100€ = 500€ = 10% de 5000 → pas de risque
     r = client.post("/orders", headers=auth_headers, json={
-        "symbole": "AAPL", "sens": "ACHAT", "quantite": 10, "type": "MARCHE",
+        "symbole": "AAPL", "sens": "ACHAT", "quantite": 5, "type": "MARCHE",
     })
     assert r.status_code == 201
 

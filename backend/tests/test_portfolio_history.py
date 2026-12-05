@@ -15,6 +15,7 @@ def _place_order(client, headers, monkeypatch, sens, quantity, price=100.0):
             "sens": sens,
             "quantite": quantity,
             "type": "MARCHE",
+            "confirm_risky": True,
         },
     )
 
@@ -35,7 +36,7 @@ def test_history_reconstructs_cash_and_positions_from_executed_transactions(
     db.commit()
 
     candles = [
-        SimpleNamespace(date=datetime(2024, 1, 6), cloture=99),  # weekend excluded
+        SimpleNamespace(date=datetime(2024, 1, 6), cloture=99),
         SimpleNamespace(date=datetime(2024, 1, 8), cloture=105),
         SimpleNamespace(date=datetime(2024, 1, 9), cloture=108),
     ]
@@ -52,13 +53,16 @@ def test_history_reconstructs_cash_and_positions_from_executed_transactions(
     body = response.json()
     assert body["count"] == 2
     monday, tuesday = body["points"]
-    assert [point["date"] for point in body["points"]] == ["2024-01-08", "2024-01-09"]
-    assert monday["solde"] == pytest.approx(98_999.0)
-    assert monday["valeur_positions"] == pytest.approx(1_050.0)
-    assert monday["valeur_totale"] == pytest.approx(100_049.0)
-    assert tuesday["solde"] == pytest.approx(99_218.78)
-    assert tuesday["valeur_positions"] == pytest.approx(864.0)
-    assert tuesday["valeur_totale"] == pytest.approx(100_082.78)
+    assert [p["date"] for p in body["points"]] == ["2024-01-08", "2024-01-09"]
+
+    # Capital 5000 au lieu de 100000 → recalculs
+    assert monday["solde"] == pytest.approx(3_999.0)        # 5000 - 1000 - 1
+    assert monday["valeur_positions"] == pytest.approx(1_050.0)   # 10 × 105
+    assert monday["valeur_totale"] == pytest.approx(5_049.0)      # 3999 + 1050
+
+    assert tuesday["solde"] == pytest.approx(4_218.78)      # 3999 + 220 - 0.22
+    assert tuesday["valeur_positions"] == pytest.approx(864.0)    # 8 × 108
+    assert tuesday["valeur_totale"] == pytest.approx(5_082.78)    # 4218.78 + 864
     assert tuesday["nombre_positions_ouvertes"] == 1
 
 

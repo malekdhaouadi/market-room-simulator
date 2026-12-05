@@ -5,8 +5,8 @@ def test_empty_portfolio(client, auth_headers):
     r = client.get("/portfolio", headers=auth_headers)
     assert r.status_code == 200
     body = r.json()
-    assert body["capital_initial"] == 100_000.0
-    assert body["solde"] == 100_000.0
+    assert body["capital_initial"] == 5_000.0      # ← 100_000 → 5_000
+    assert body["solde"] == 5_000.0                 # ← idem
     assert body["valeur_positions"] == 0.0
     assert body["nombre_positions_ouvertes"] == 0
     assert body["positions"] == []
@@ -14,8 +14,14 @@ def test_empty_portfolio(client, auth_headers):
 
 def test_portfolio_with_position(client, auth_headers, monkeypatch):
     monkeypatch.setattr("app.services.orders.get_quote", lambda s: (100.0, "test"))
-    client.post("/orders", headers=auth_headers,
-                json={"symbole": "AAPL", "sens": "ACHAT", "quantite": 10, "type": "MARCHE"})
+    client.post(
+        "/orders",
+        headers=auth_headers,
+        json={
+            "symbole": "AAPL", "sens": "ACHAT", "quantite": 10,
+            "type": "MARCHE", "confirm_risky": True,   # ← ajouté
+        },
+    )
 
     monkeypatch.setattr("app.services.portfolio.get_quote", lambda s: (110.0, "test"))
     r = client.get("/portfolio", headers=auth_headers)
@@ -27,7 +33,7 @@ def test_portfolio_with_position(client, auth_headers, monkeypatch):
     assert pos["quantite"] == 10.0
     assert pos["prix_moyen"] == 100.0
     assert pos["prix_actuel"] == 110.0
-    assert pos["plus_value"] == pytest.approx(100.0, rel=1e-3)  # (110-100)*10
+    assert pos["plus_value"] == pytest.approx(100.0, rel=1e-3)
     assert pos["plus_value_pct"] == pytest.approx(10.0, rel=1e-3)
 
 
@@ -52,8 +58,14 @@ def test_portfolio_price_fallback(client, auth_headers, monkeypatch):
 
 def test_update_stop_loss(client, auth_headers, db, monkeypatch):
     monkeypatch.setattr("app.services.orders.get_quote", lambda s: (100.0, "test"))
-    client.post("/orders", headers=auth_headers,
-                json={"symbole": "AAPL", "sens": "ACHAT", "quantite": 10, "type": "MARCHE"})
+    client.post(
+        "/orders",
+        headers=auth_headers,
+        json={
+            "symbole": "AAPL", "sens": "ACHAT", "quantite": 10,
+            "type": "MARCHE", "confirm_risky": True,   # ← ajouté
+        },
+    )
 
     from app.models import Position
 

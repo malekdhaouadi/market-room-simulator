@@ -8,9 +8,8 @@ class Role(str, enum.Enum):
 
 class Niveau(str, enum.Enum):
     DEBUTANT = "DEBUTANT"
-    PROFESSIONNEL = "PROFESSIONNEL"
-
-
+    INTERMEDIAIRE = "INTERMEDIAIRE"
+    EXPERT = "EXPERT"
 class TypeActif(str, enum.Enum):
     ACTION = "ACTION"
     INDICE = "INDICE"

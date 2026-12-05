@@ -21,8 +21,9 @@ def test_register_creates_portfolio(client, db):
     user = db.query(Utilisateur).filter(Utilisateur.email == "bob@test.com").first()
     pf = db.query(Portefeuille).filter(Portefeuille.utilisateur_id == user.id).first()
     assert pf is not None
-    assert float(pf.capital_initial) == 100_000.0
-    assert float(pf.solde) == 100_000.0
+    assert float(pf.capital_initial) == 5_000.0
+    assert float(pf.solde) == 5_000.0
+
 
 
 def test_register_duplicate_email(client):
