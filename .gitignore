@@ -3,3 +3,4 @@ test.db-journal
 *.db
 *.db-journal
 node_modules
+backend/.env
