@@ -3,9 +3,11 @@ from datetime import date, datetime, timezone
 from decimal import Decimal
 
 from fastapi import HTTPException, status
+from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload
 
 from app.models import (
+    ApportCapital,
     Ordre,
     Portefeuille,
     Position,
@@ -24,6 +26,32 @@ from app.services import market as market_service
 from app.services.market import get_quote
 
 
+# =====================================================================
+# Helpers — capital de référence (gamification)
+# =====================================================================
+
+def _total_apports(db: Session, user_id: int) -> float:
+    """Somme cumulée de tous les déblocages de capital (bonus, quiz, parcours)."""
+    total = (
+        db.query(func.coalesce(func.sum(ApportCapital.montant), 0))
+        .filter(ApportCapital.utilisateur_id == user_id)
+        .scalar()
+    )
+    return float(total)
+
+
+def _capital_base(db: Session, user: Utilisateur, portfolio: Portefeuille) -> float:
+    """Capital de référence = capital_initial + Σ apports.
+
+    Utilisé pour calculer la performance réelle, indépendamment des bonus reçus.
+    """
+    return float(portfolio.capital_initial) + _total_apports(db, user.id)
+
+
+# =====================================================================
+# Helpers — portefeuille et prix
+# =====================================================================
+
 def _get_portefeuille(db: Session, user: Utilisateur) -> Portefeuille:
     portfolio = (
         db.query(Portefeuille)
@@ -39,7 +67,7 @@ def _get_portefeuille(db: Session, user: Utilisateur) -> Portefeuille:
 
 
 def _current_price(symbole: str, fallback: float) -> tuple[float, str]:
-    """Retourne (prix, source). En cas d'échec, utilise le prix moyen comme fallback."""
+    """Retourne (prix, source). Fallback sur prix_moyen si yfinance échoue."""
     try:
         price, source = get_quote(symbole)
         return price, source
@@ -76,6 +104,10 @@ def _build_position_response(pos: Position) -> PositionResponse:
     )
 
 
+# =====================================================================
+# Snapshot actuel
+# =====================================================================
+
 def get_portfolio(db: Session, user: Utilisateur) -> PortfolioResponse:
     portfolio = _get_portefeuille(db, user)
 
@@ -96,14 +128,17 @@ def get_portfolio(db: Session, user: Utilisateur) -> PortfolioResponse:
     capital_initial = float(portfolio.capital_initial)
     valeur_positions = sum(p.valeur for p in position_responses)
     valeur_totale = solde + valeur_positions
-    plus_value_totale = valeur_totale - capital_initial
+
+    capital_base = _capital_base(db, user, portfolio)
+    plus_value_totale = valeur_totale - capital_base
     performance_pct = (
-        (plus_value_totale / capital_initial * 100) if capital_initial > 0 else 0.0
+        (plus_value_totale / capital_base * 100) if capital_base > 0 else 0.0
     )
 
     return PortfolioResponse(
         id=portfolio.id,
         capital_initial=capital_initial,
+        capital_base=round(capital_base, 2),  # ← FIX #1
         solde=round(solde, 2),
         valeur_positions=round(valeur_positions, 2),
         valeur_totale=round(valeur_totale, 2),
@@ -114,6 +149,10 @@ def get_portfolio(db: Session, user: Utilisateur) -> PortfolioResponse:
     )
 
 
+# =====================================================================
+# Historique reconstitué (transactions + apports + prix)
+# =====================================================================
+
 def get_portfolio_history(
     db: Session,
     user: Utilisateur,
@@ -123,6 +162,7 @@ def get_portfolio_history(
 ) -> PortfolioHistoryResponse:
     today = datetime.now(timezone.utc).date()
     end = end_date or today
+
     if start_date and start_date > end:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -134,8 +174,17 @@ def get_portfolio_history(
             detail="end_date ne peut pas être dans le futur",
         )
 
+    # Vérifie que la fonction helper existe (sinon AttributeError plus loin)
+    if not hasattr(market_service, "period_for_start_date"):
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="market_service.period_for_start_date manquant — voir fix dans market.py",
+        )
+
     fetch_period = market_service.period_for_start_date(start_date, period, end)
     portfolio = _get_portefeuille(db, user)
+
+    # ---------- Chargement des transactions ----------
     transactions = (
         db.query(TransactionOrdre)
         .join(TransactionOrdre.ordre)
@@ -148,91 +197,111 @@ def get_portfolio_history(
         .all()
     )
 
-    symbols = sorted(
-        {
-            tx.ordre.actif.symbole
-            for tx in transactions
-            if (tx.date.date() if isinstance(tx.date, datetime) else tx.date) <= end
-        }
+    # ---------- Chargement des apports (FIX #3) ----------
+    apports = (
+        db.query(ApportCapital)
+        .filter(ApportCapital.utilisateur_id == user.id)
+        .order_by(ApportCapital.date.asc(), ApportCapital.id.asc())
+        .all()
     )
+
+    # ---------- Chargement des prix ----------
+    symbols = sorted({
+        tx.ordre.actif.symbole
+        for tx in transactions
+        if _as_date(tx.date) <= end
+    })
+
     prices_by_symbol: dict[str, list[tuple[date, Decimal]]] = {}
     market_dates: set[date] = set()
+
     for symbol in symbols:
         candles = market_service.get_history(db, symbol, fetch_period)
-        prices = []
+        prices: list[tuple[date, Decimal]] = []
         for candle in candles:
-            candle_date = (
-                candle.date.date()
-                if isinstance(candle.date, datetime)
-                else candle.date
-            )
+            candle_date = _as_date(candle.date)
             if candle_date.weekday() >= 5 or candle.cloture is None:
                 continue
-            close = Decimal(str(candle.cloture))
             if start_date and candle_date < start_date:
                 continue
             if candle_date > end:
                 continue
-            prices.append((candle_date, close))
+            prices.append((candle_date, Decimal(str(candle.cloture))))
             market_dates.add(candle_date)
         prices.sort(key=lambda item: item[0])
         prices_by_symbol[symbol] = prices
 
-    cash = Decimal(str(portfolio.capital_initial))
+    # ---------- Rejeu chronologique ----------
+    capital_initial_dec = Decimal(str(portfolio.capital_initial))
+    cash = capital_initial_dec
     quantities: dict[str, Decimal] = defaultdict(Decimal)
     last_prices: dict[str, Decimal] = {}
     price_indexes = dict.fromkeys(prices_by_symbol, 0)
+
     points: list[PortfolioHistoryPoint] = []
     transaction_index = 0
+    apport_index = 0
+    cumulative_apports = Decimal("0")
 
     for day in sorted(market_dates):
+        # Applique les transactions survenues jusqu'à ce jour
         while transaction_index < len(transactions):
             tx = transactions[transaction_index]
-            tx_date = tx.date.date() if isinstance(tx.date, datetime) else tx.date
-            if tx_date > day:
+            if _as_date(tx.date) > day:
                 break
             order = tx.ordre
             symbol = order.actif.symbole
-            quantity = Decimal(str(tx.quantite))
-            execution_price = Decimal(str(tx.prix_execution))
+            qty = Decimal(str(tx.quantite))
+            price = Decimal(str(tx.prix_execution))
             fees = Decimal(str(tx.frais or 0))
             if order.sens == SensOrdre.ACHAT:
-                quantities[symbol] += quantity
-                cash -= execution_price * quantity + fees
+                quantities[symbol] += qty
+                cash -= price * qty + fees
             else:
-                quantities[symbol] -= quantity
-                cash += execution_price * quantity - fees
+                quantities[symbol] -= qty
+                cash += price * qty - fees
             transaction_index += 1
 
+        # Applique les apports survenus jusqu'à ce jour (FIX #3)
+        while apport_index < len(apports):
+            apport = apports[apport_index]
+            if _as_date(apport.date) > day:
+                break
+            montant = Decimal(str(apport.montant))
+            cash += montant
+            cumulative_apports += montant
+            apport_index += 1
+
+        # Met à jour les prix connus
         for symbol, prices in prices_by_symbol.items():
-            price_index = price_indexes[symbol]
-            while price_index < len(prices) and prices[price_index][0] <= day:
-                last_prices[symbol] = prices[price_index][1]
-                price_index += 1
-            price_indexes[symbol] = price_index
+            idx = price_indexes[symbol]
+            while idx < len(prices) and prices[idx][0] <= day:
+                last_prices[symbol] = prices[idx][1]
+                idx += 1
+            price_indexes[symbol] = idx
 
         active_symbols = [
-            symbol for symbol, quantity in quantities.items() if quantity > 0
+            s for s, q in quantities.items() if q > 0
         ]
-        if any(symbol not in last_prices for symbol in active_symbols):
+        if any(s not in last_prices for s in active_symbols):
             continue
 
         value_positions = sum(
-            (quantities[symbol] * last_prices[symbol] for symbol in active_symbols),
+            (quantities[s] * last_prices[s] for s in active_symbols),
             Decimal("0"),
         )
+        capital_base_at_day = capital_initial_dec + cumulative_apports
         points.append(
             _history_point(
-                day,
-                cash,
-                value_positions,
-                Decimal(str(portfolio.capital_initial)),
-                len(active_symbols),
+                day=day,
+                cash=cash,
+                value_positions=value_positions,
+                capital_base=capital_base_at_day,  # ← FIX #4
+                open_positions=len(active_symbols),
             )
         )
 
-    # The current point uses the exact same quote/fallback calculation as GET /portfolio.
-    # It is a live snapshot, not a fabricated historical close.
+    # ---------- Point live (aujourd'hui) ----------
     if end == today and today.weekday() < 5 and (not start_date or start_date <= today):
         snapshot = get_portfolio(db, user)
         live_point = PortfolioHistoryPoint(
@@ -244,11 +313,12 @@ def get_portfolio_history(
             performance_pct=snapshot.performance_pct,
             nombre_positions_ouvertes=snapshot.nombre_positions_ouvertes,
         )
-        points = [point for point in points if point.date != today]
+        points = [p for p in points if p.date != today]
         points.append(live_point)
-        points.sort(key=lambda point: point.date)
+        points.sort(key=lambda p: p.date)
 
     return PortfolioHistoryResponse(
+        capital_initial=float(portfolio.capital_initial),  # ← FIX #2
         period=period,
         count=len(points),
         points=points,
@@ -259,12 +329,12 @@ def _history_point(
     day: date,
     cash: Decimal,
     value_positions: Decimal,
-    initial_capital: Decimal,
+    capital_base: Decimal,
     open_positions: int,
 ) -> PortfolioHistoryPoint:
     total = cash + value_positions
-    gain = total - initial_capital
-    performance = gain / initial_capital * 100 if initial_capital > 0 else Decimal("0")
+    gain = total - capital_base
+    performance = (gain / capital_base * 100) if capital_base > 0 else Decimal("0")
     return PortfolioHistoryPoint(
         date=day,
         solde=round(float(cash), 2),
@@ -275,6 +345,17 @@ def _history_point(
         nombre_positions_ouvertes=open_positions,
     )
 
+
+def _as_date(value) -> date:
+    """Normalise datetime|date → date (FIX #7)."""
+    if isinstance(value, datetime):
+        return value.date()
+    return value
+
+
+# =====================================================================
+# Positions et protections
+# =====================================================================
 
 def list_positions(
     db: Session, user: Utilisateur, include_closed: bool = False

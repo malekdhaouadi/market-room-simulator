@@ -9,7 +9,7 @@ class Portefeuille(Base):
 
     id = Column(Integer, primary_key=True, autoincrement=True)
     utilisateur_id = Column(ForeignKey("utilisateur.id"), unique=True, nullable=False)
-    capital_initial = Column(Numeric(18, 2), nullable=False)
+    capital_initial = Column(Numeric(18, 2), nullable=False, default=5000)
     solde = Column(Numeric(18, 2), nullable=False)
 
     utilisateur = relationship("Utilisateur", back_populates="portefeuille")

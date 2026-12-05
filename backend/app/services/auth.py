@@ -6,7 +6,7 @@ from app.models import JournalAudit, Portefeuille, Utilisateur
 from app.models.enums import Role
 from app.schemas.auth import RegisterRequest
 
-CAPITAL_INITIAL = 100_000
+CAPITAL_INITIAL = 5_000 
 
 
 def register(db: Session, payload: RegisterRequest) -> Utilisateur:
