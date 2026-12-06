@@ -5,6 +5,7 @@ from app.core.security import create_access_token, hash_password, verify_passwor
 from app.models import JournalAudit, Portefeuille, Utilisateur
 from app.models.enums import Role
 from app.schemas.auth import RegisterRequest
+from datetime import datetime, timezone
 
 CAPITAL_INITIAL = 5_000 
 
@@ -84,6 +85,24 @@ def authenticate(db: Session, email: str, password: str) -> str:
         )
 
     login_lockout.reset(email)
+        # Série de connexion (streak)
+    from datetime import timedelta
+    today = datetime.now(timezone.utc).date()
+    yesterday = today - timedelta(days=1)
+    last = (
+        user.dernier_login.date()
+        if isinstance(user.dernier_login, datetime)
+        else user.dernier_login
+    )
+    if last is None:
+        user.serie_actuelle = 1
+    elif last == today:
+        pass  # déjà connecté aujourd'hui
+    elif last == yesterday:
+        user.serie_actuelle = (user.serie_actuelle or 0) + 1
+    else:
+        user.serie_actuelle = 1
+    user.dernier_login = datetime.now(timezone.utc).replace(tzinfo=None)
     db.add(JournalAudit(utilisateur_id=user.id, action="LOGIN", details=""))
     db.commit()
     return create_access_token(subject=str(user.id), role=user.role.value)

@@ -32,6 +32,9 @@ from app.models.scenario_stress import ScenarioStress
 from app.models.transaction_ordre import TransactionOrdre
 from app.models.utilisateur import Utilisateur
 from app.models.apport_capital import ApportCapital
+from app.models.quiz_resultat import QuizResultat
+from app.models.lecon_progression import LeconProgression
+from app.models.badge_obtenu import BadgeObtenu
 
 __all__ = [
     "Actif",
@@ -64,4 +67,7 @@ __all__ = [
     "StatutSinistre",
     "TypeAssurance",
     "ApportCapital",
-]
+    "QuizResultat",
+    "LeconProgression",
+    "BadgeObtenu",
+    ]

@@ -11,7 +11,7 @@ from app import models  # noqa: F401
 from app.config import settings
 from app.core.limiter import limiter
 from app.database import Base, SessionLocal, engine, get_db
-from app.routers import auth, market, orders, portfolio, risk, ai, stress, admin, assurance, me
+from app.routers import auth, market, orders, portfolio, risk, ai, stress, admin, assurance, me, gamification
 from app.services.market import seed_default_assets
 from app.services.stress import seed_stress_data
 from app.services.assurance import seed_assures
@@ -91,6 +91,7 @@ app.include_router(stress.router,    prefix="/stress",    tags=["Stress testing"
 app.include_router(assurance.router, prefix="/assurance", tags=["Assurance"])
 app.include_router(admin.router,     prefix="/admin",     tags=["Administration"])
 app.include_router(me.router, prefix="/me", tags=["RGPD"])
+app.include_router(gamification.router, prefix="/gamification", tags=["Gamification"])
 
 @app.get("/health", tags=["Santé"])
 def health():
