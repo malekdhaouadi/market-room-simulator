@@ -5,6 +5,7 @@ os.environ["DATABASE_URL"] = "sqlite:////tmp/test_pif.db"
 os.environ["SECRET_KEY"] = "test-secret-key-not-for-prod"
 os.environ["ALGORITHM"] = "HS256"
 os.environ["ACCESS_TOKEN_EXPIRE_MINUTES"] = "60"
+os.environ["RATE_LIMIT_ENABLED"] = "false"
 
 import pytest
 from fastapi.testclient import TestClient
@@ -96,3 +97,18 @@ def auth_headers(regular_user):
 @pytest.fixture
 def admin_headers(admin_user):
     return {"Authorization": f"Bearer {admin_user['token']}"}
+
+@pytest.fixture(autouse=True)
+def reset_security_state():
+    """
+    Reset le lockout et le rate limiter entre chaque test.
+    Sans ça, un test qui échoue au login bloque tous les suivants.
+    """
+    from app.services import login_lockout
+    from app.core.limiter import limiter
+
+    login_lockout._reset_all_for_tests()
+    limiter.reset()
+    yield
+    login_lockout._reset_all_for_tests()
+    limiter.reset()

@@ -133,92 +133,15 @@ def update_status(
 # Suppression avec cascade complète (trading + stress + assurance)
 # ----------------------------------------------------------------------
 def delete_user(db: Session, admin: Utilisateur, user_id: int) -> None:
-    user = _get_user_or_404(db, user_id)
+    from app.services.users import delete_user_data
 
+    user = _get_user_or_404(db, user_id)
     if user.id == admin.id:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Vous ne pouvez pas supprimer votre propre compte",
         )
-
-    email = user.email  # capture avant suppression
-
-    # ---- 1. Trading : transaction_ordre → ordre → position → portefeuille ----
-    pf = db.query(Portefeuille).filter(Portefeuille.utilisateur_id == user.id).first()
-    if pf:
-        ordre_ids = db.query(Ordre.id).filter(Ordre.portefeuille_id == pf.id).subquery()
-        db.query(TransactionOrdre).filter(
-            TransactionOrdre.ordre_id.in_(ordre_ids)
-        ).delete(synchronize_session=False)
-        db.query(Ordre).filter(
-            Ordre.portefeuille_id == pf.id
-        ).delete(synchronize_session=False)
-        db.query(Position).filter(
-            Position.portefeuille_id == pf.id
-        ).delete(synchronize_session=False)
-        db.delete(pf)
-
-    # ---- 2. Stress : explication → resultat_stress ----
-    rs_ids = (
-        db.query(ResultatStress.id)
-        .filter(ResultatStress.utilisateur_id == user.id)
-        .subquery()
-    )
-    db.query(Explication).filter(
-        Explication.resultat_stress_id.in_(rs_ids)
-    ).delete(synchronize_session=False)
-    db.query(ResultatStress).filter(
-        ResultatStress.utilisateur_id == user.id
-    ).delete(synchronize_session=False)
-
-    # ---- 3. Assurance : explication_actuarielle → prediction_actuarielle
-    #              → sinistre → contrat_assurance → assure ----
-    assure_ids = (
-        db.query(Assure.id)
-        .filter(Assure.utilisateur_id == user.id)
-        .subquery()
-    )
-    contrat_ids = (
-        db.query(ContratAssurance.id)
-        .filter(ContratAssurance.assure_id.in_(assure_ids))
-        .subquery()
-    )
-    pred_ids = (
-        db.query(PredictionActuarielle.id)
-        .filter(PredictionActuarielle.contrat_id.in_(contrat_ids))
-        .subquery()
-    )
-
-    db.query(ExplicationActuarielle).filter(
-        ExplicationActuarielle.prediction_id.in_(pred_ids)
-    ).delete(synchronize_session=False)
-    db.query(PredictionActuarielle).filter(
-        PredictionActuarielle.contrat_id.in_(contrat_ids)
-    ).delete(synchronize_session=False)
-    db.query(Sinistre).filter(
-        Sinistre.contrat_id.in_(contrat_ids)
-    ).delete(synchronize_session=False)
-    db.query(ContratAssurance).filter(
-        ContratAssurance.assure_id.in_(assure_ids)
-    ).delete(synchronize_session=False)
-    db.query(Assure).filter(
-        Assure.utilisateur_id == user.id
-    ).delete(synchronize_session=False)
-
-    # ---- 4. Journal : on conserve la trace, on délie juste l'utilisateur ----
-    db.query(JournalAudit).filter(
-        JournalAudit.utilisateur_id == user.id
-    ).update({JournalAudit.utilisateur_id: None}, synchronize_session=False)
-
-    # ---- 5. Suppression finale ----
-    db.delete(user)
-    db.add(JournalAudit(
-        utilisateur_id=admin.id,
-        action="ADMIN_USER_DELETED",
-        details=f"user_id={user_id} email={email}",
-    ))
-    db.commit()
-
+    delete_user_data(db, user_id, actor_id=admin.id)
 
 # ----------------------------------------------------------------------
 # Statistiques globales (avec assurance)

@@ -10,5 +10,9 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
     FERNET_KEY: str = ""
 
+    # Sécurité
+    RATE_LIMIT_ENABLED: bool = True
+    ALLOWED_ORIGINS: str = "http://localhost:3000,http://localhost:5173,http://localhost:8501"
+
 
 settings = Settings()
