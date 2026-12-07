@@ -8,6 +8,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
+import SpriteAnimation from '../../animations/SpriteAnimation'
 import Card from '../../components/ui/Card'
 import EmptyState from '../../components/ui/EmptyState'
 import ErrorState from '../../components/ui/ErrorState'
@@ -50,13 +51,21 @@ export default function PortfolioHistoryChart({
         />
       )}
     >
-      {resource.loading && <Skeleton lines={8} />}
+      {resource.loading && (
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, padding: '24px 0' }}>
+          <SpriteAnimation sprite="chart-build" mode="loop" fps={8} size={160} alt="Chargement…" />
+          <span style={{ fontSize: 12, color: 'var(--text-dim)' }}>Chargement de l&apos;historique…</span>
+        </div>
+      )}
       {resource.error && <ErrorState message={resource.error} onRetry={onRetry} />}
       {!resource.loading && !resource.error && points.length < 2 && (
-        <EmptyState
-          title="L'historique apparaîtra après votre premier ordre"
-          description="La courbe se construira à partir des données quotidiennes du portefeuille."
-        />
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, padding: '16px 0' }}>
+          <SpriteAnimation sprite="chart-build" mode="hold" frame={7} size={120} alt="" />
+          <EmptyState
+            title="L'historique apparaîtra après votre premier ordre"
+            description="La courbe se construira à partir des données quotidiennes du portefeuille."
+          />
+        </div>
       )}
       {!resource.loading && !resource.error && points.length >= 2 && (
         <div className="dashboard-history-chart">

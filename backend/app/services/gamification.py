@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 from decimal import Decimal
+from typing import Any
 
 from fastapi import HTTPException, status
 from sqlalchemy import func
@@ -16,28 +17,46 @@ from app.models import (
 )
 from app.models.enums import Niveau, Role
 from app.schemas.gamification import (
+    ApportPalierResponse,
     ApportRedeemResponse,
     BadgeClaimResponse,
     BadgeResponse,
+    CompleteLeconResponse,
     LeaderboardEntry,
+    LeconDetailResponse,
     LeconResponse,
     LeconsResponse,
     ProgressResponse,
+    QuestionStepResult,
     QuizInitResponse,
     QuizQuestionResponse,
     QuizSubmitResponse,
+    VerifierResponse,
 )
 from app.services import badges_data, lecons_data, quiz_data
 from app.services.gamification_config import (
     PALIERS_CAPITAL,
     QUIZ_XP_REWARD,
+    XP_RANGS,
     capital_total_possible,
     get_xp_rang,
 )
 
-
 NIVEAU_RANK = {"DEBUTANT": 0, "INTERMEDIAIRE": 1, "EXPERT": 2}
 PARCOURS_RANK = {"DEBUTANT": 0, "INTERMEDIAIRE": 1, "EXPERT": 2}
+
+# Default minimum score fraction (non-boss lessons)
+SCORE_MINIMUM_DEFAULT = 2 / 3
+
+# French labels for the capital paliers
+PALIER_LIBELLES: dict[str, str] = {
+    "PARCOURS_DEBUTANT":      "Terminer le parcours Débutant",
+    "STOP_LOSS":              "Placer un stop-loss sur une position",
+    "DIVERSIFICATION":        "Détenir 3 types d'actifs différents",
+    "PERFORMANCE_7J":         "Avoir une position en hausse de +3 % sur 7 jours",
+    "PARCOURS_INTERMEDIAIRE": "Terminer le parcours Intermédiaire",
+    "PARCOURS_EXPERT":        "Terminer le parcours Expert",
+}
 
 
 # =====================================================================
@@ -48,6 +67,28 @@ def _can_access_parcours(user: Utilisateur, parcours: str) -> bool:
     if user.role == Role.ADMINISTRATEUR:
         return True
     return NIVEAU_RANK.get(user.niveau.value, 0) >= PARCOURS_RANK.get(parcours, 99)
+
+
+def _ensure_lecon_access(db: Session, user: Utilisateur, lecon: dict) -> None:
+    if not _can_access_parcours(user, lecon["parcours"]):
+        raise HTTPException(403, f"Parcours {lecon['parcours']} verrouillé")
+
+    if lecon["ordre"] <= 1 or user.role == Role.ADMINISTRATEUR:
+        return
+
+    previous = next(
+        (
+            item
+            for item in lecons_data.get_lecons_par_parcours(lecon["parcours"])
+            if item["ordre"] == lecon["ordre"] - 1
+        ),
+        None,
+    )
+    if previous and not db.query(LeconProgression).filter(
+        LeconProgression.utilisateur_id == user.id,
+        LeconProgression.lecon_id == previous["id"],
+    ).first():
+        raise HTTPException(400, f"Termine d'abord la leçon {previous['ordre']}")
 
 
 def _build_badges_list(db: Session, user: Utilisateur) -> list[BadgeResponse]:
@@ -195,6 +236,197 @@ def _check_apport_condition(
     return False, f"Code inconnu : {code}"
 
 
+def _get_lecon_statut(
+    db: Session, user: Utilisateur, lecon: dict
+) -> tuple[str, datetime | None]:
+    """
+    Return (statut, date_completion) for a single lesson without iterating
+    through the whole parcours.
+    """
+    prog = (
+        db.query(LeconProgression)
+        .filter(
+            LeconProgression.utilisateur_id == user.id,
+            LeconProgression.lecon_id == lecon["id"],
+        )
+        .first()
+    )
+    if prog:
+        return "TERMINE", prog.date_completion
+
+    if lecon["ordre"] == 1:
+        return "DEBLOQUE", None
+
+    lecons_in_parcours = lecons_data.get_lecons_par_parcours(lecon["parcours"])
+    # Check all lessons before this one
+    for prev in lecons_in_parcours:
+        if prev["ordre"] >= lecon["ordre"]:
+            break
+        prev_done = (
+            db.query(LeconProgression)
+            .filter(
+                LeconProgression.utilisateur_id == user.id,
+                LeconProgression.lecon_id == prev["id"],
+            )
+            .first()
+        )
+        if not prev_done:
+            return "VERROUILLE", None
+    return "DEBLOQUE", None
+
+
+def _strip_question_answers(etapes: list[dict]) -> list[dict]:
+    """
+    Remove answer fields from every question-type step so the GET endpoint
+    never leaks correct answers. Handles all step types.
+    For 'associer', returns shuffled columns without the paires mapping.
+    """
+    import random
+    cleaned = []
+    for step in etapes:
+        t = step["type"]
+        if t == "carte":
+            cleaned.append(step)
+        elif t == "qcm":
+            s = {k: v for k, v in step.items()
+                 if k not in ("bonne_reponse", "explication")}
+            cleaned.append(s)
+        elif t == "vrai_faux":
+            cleaned.append({k: v for k, v in step.items()
+                             if k not in ("bonne_reponse", "explication")})
+        elif t == "calcul":
+            cleaned.append({k: v for k, v in step.items()
+                             if k not in ("bonne_reponse", "explication")})
+        elif t == "ordonner":
+            cleaned.append({k: v for k, v in step.items()
+                             if k not in ("ordre_correct", "explication")})
+        elif t == "associer":
+            paires = step.get("paires", [])
+            gauches = [p["gauche"] for p in paires]
+            droites = [p["droite"] for p in paires]
+            random.shuffle(gauches)
+            random.shuffle(droites)
+            cleaned.append({
+                "type": "associer",
+                "enonce": step["enonce"],
+                "gauches": gauches,
+                "droites": droites,
+            })
+        elif t == "scenario":
+            cleaned.append({k: v for k, v in step.items()
+                             if k not in ("bonne_reponse", "explication")})
+        else:
+            cleaned.append(step)
+    return cleaned
+
+
+# Question types that carry a gradable answer
+QUESTION_TYPES = {"qcm", "vrai_faux", "calcul", "ordonner", "associer", "scenario"}
+
+
+def _is_correct(step: dict, reponse) -> bool:
+    """Check if a raw answer is correct for any step type."""
+    t = step["type"]
+    if t in ("qcm", "scenario"):
+        if isinstance(reponse, bool):
+            return False
+        if isinstance(reponse, int):
+            answer_index = reponse
+        elif isinstance(reponse, str) and reponse.strip().isdigit():
+            answer_index = int(reponse.strip())
+        else:
+            return False
+        return (
+            0 <= answer_index < len(step["options"])
+            and answer_index == step["bonne_reponse"]
+        )
+    if t == "vrai_faux":
+        if isinstance(reponse, bool):
+            return reponse == step["bonne_reponse"]
+        if isinstance(reponse, str):
+            normalized = reponse.strip().lower()
+            if normalized in ("true", "vrai", "1"):
+                return step["bonne_reponse"] is True
+            if normalized in ("false", "faux", "0"):
+                return step["bonne_reponse"] is False
+        return False
+    if t == "calcul":
+        try:
+            val = float(str(reponse).replace(",", "."))
+            return abs(val - float(step["bonne_reponse"])) <= float(step["tolerance"])
+        except (TypeError, ValueError):
+            return False
+    if t == "ordonner":
+        try:
+            if not isinstance(reponse, (list, tuple)):
+                return False
+            given = [int(x) for x in reponse]
+            return given == list(step["ordre_correct"])
+        except (TypeError, ValueError):
+            return False
+    if t == "associer":
+        # reponse: list of {"gauche": ..., "droite": ...}
+        try:
+            if not isinstance(reponse, (list, tuple)):
+                return False
+            correct = {p["gauche"]: p["droite"] for p in step["paires"]}
+            if len(reponse) != len(correct):
+                return False
+            given = {}
+            for pair in reponse:
+                if not isinstance(pair, dict) or set(pair) != {"gauche", "droite"}:
+                    return False
+                if pair["gauche"] in given:
+                    return False
+                given[pair["gauche"]] = pair["droite"]
+            return given == correct
+        except (TypeError, KeyError):
+            return False
+    return False
+
+
+def _correction(step: dict):
+    """Return the correct answer for display."""
+    t = step["type"]
+    if t in ("qcm", "scenario", "vrai_faux"):
+        return step["bonne_reponse"]
+    if t == "calcul":
+        return step["bonne_reponse"]
+    if t == "ordonner":
+        return step["ordre_correct"]
+    if t == "associer":
+        return step["paires"]
+    return None
+
+
+def _xp_rang_boundaries(xp: int) -> dict:
+    """
+    Return debut, seuil_suivant and label_suivant for the current rank.
+    Returns None for xp_rang_suivant and rang_suivant at top rank.
+    """
+    current_debut = 0
+    current_label = XP_RANGS[0][1]
+    for seuil, label in XP_RANGS:
+        if xp >= seuil:
+            current_debut = seuil
+            current_label = label
+
+    # Find next rank
+    next_seuil = None
+    next_label = None
+    for seuil, label in XP_RANGS:
+        if seuil > xp:
+            next_seuil = seuil
+            next_label = label
+            break
+
+    return {
+        "xp_debut_rang": current_debut,
+        "xp_rang_suivant": next_seuil,
+        "rang_suivant": next_label,
+    }
+
+
 # =====================================================================
 # Quiz
 # =====================================================================
@@ -325,12 +557,69 @@ def list_lecons(db: Session, user: Utilisateur, parcours: str) -> LeconsResponse
     )
 
 
-def complete_lecon(db: Session, user: Utilisateur, lecon_id: int) -> dict:
+def get_lecon(db: Session, user: Utilisateur, lecon_id: int) -> LeconDetailResponse:
     lecon = lecons_data.get_lecon_by_id(lecon_id)
     if not lecon:
         raise HTTPException(404, f"Leçon {lecon_id} introuvable")
-    if not _can_access_parcours(user, lecon["parcours"]):
-        raise HTTPException(403, f"Parcours {lecon['parcours']} verrouillé")
+    _ensure_lecon_access(db, user, lecon)
+
+    statut, date_completion = _get_lecon_statut(db, user, lecon)
+    etapes_clean = _strip_question_answers(lecon.get("etapes", []))
+
+    return LeconDetailResponse(
+        id=lecon["id"],
+        parcours=lecon["parcours"],
+        ordre=lecon["ordre"],
+        titre=lecon["titre"],
+        description=lecon["description"],
+        xp_reward=lecon["xp_reward"],
+        statut=statut,
+        boss=lecon.get("boss", False),
+        seuil=lecon.get("seuil", 66),
+        date_completion=date_completion,
+        etapes=etapes_clean,
+    )
+
+
+def verifier_etape(
+    db: Session, user: Utilisateur, lecon_id: int, etape_idx: int, reponse
+) -> VerifierResponse:
+    """
+    Stateless step verifier — no DB write.
+    Returns whether the answer is correct, the right answer, and the explication.
+    Same access rules as get_lecon.
+    """
+    lecon = lecons_data.get_lecon_by_id(lecon_id)
+    if not lecon:
+        raise HTTPException(404, f"Leçon {lecon_id} introuvable")
+    _ensure_lecon_access(db, user, lecon)
+
+    etapes = lecon.get("etapes", [])
+    if etape_idx < 0 or etape_idx >= len(etapes):
+        raise HTTPException(400, f"Index d'étape invalide : {etape_idx}")
+
+    step = etapes[etape_idx]
+    if step["type"] not in QUESTION_TYPES:
+        raise HTTPException(400, f"L'étape {etape_idx} est de type '{step['type']}' (non gradable)")
+
+    correct = _is_correct(step, reponse)
+    return VerifierResponse(
+        correct=correct,
+        correction=_correction(step),
+        explication=step.get("explication", ""),
+    )
+
+
+def complete_lecon(
+    db: Session,
+    user: Utilisateur,
+    lecon_id: int,
+    reponses: dict[str, Any] | None = None,
+) -> CompleteLeconResponse:
+    lecon = lecons_data.get_lecon_by_id(lecon_id)
+    if not lecon:
+        raise HTTPException(404, f"Leçon {lecon_id} introuvable")
+    _ensure_lecon_access(db, user, lecon)
 
     existing = (
         db.query(LeconProgression)
@@ -343,29 +632,54 @@ def complete_lecon(db: Session, user: Utilisateur, lecon_id: int) -> dict:
     if existing:
         raise HTTPException(400, "Leçon déjà terminée")
 
-    if lecon["ordre"] > 1:
-        prev = next(
-            (
-                l
-                for l in lecons_data.get_lecons_par_parcours(lecon["parcours"])
-                if l["ordre"] == lecon["ordre"] - 1
-            ),
-            None,
-        )
-        if prev:
-            prev_done = (
-                db.query(LeconProgression)
-                .filter(
-                    LeconProgression.utilisateur_id == user.id,
-                    LeconProgression.lecon_id == prev["id"],
-                )
-                .first()
-            )
-            if not prev_done:
-                raise HTTPException(
-                    400, f"Termine d'abord la leçon {prev['ordre']}"
-                )
+    # ---- Score evaluation (optional) ------------------------------------
+    score_result: int | None = None
+    total_result: int | None = None
+    explications: list[QuestionStepResult] | None = None
 
+    etapes = lecon.get("etapes", [])
+    question_steps = [
+        (i, s) for i, s in enumerate(etapes) if s["type"] in QUESTION_TYPES
+    ]
+
+    # Boss lessons use a higher threshold
+    is_boss = lecon.get("boss", False)
+    seuil_pct = lecon.get("seuil", 66) / 100  # e.g. 0.75 for boss
+
+    if reponses is not None and question_steps:
+        total = len(question_steps)
+        score = 0
+        expl_list: list[QuestionStepResult] = []
+
+        for step_idx, step in question_steps:
+            chosen = reponses.get(str(step_idx))
+            if chosen is not None and _is_correct(step, chosen):
+                score += 1
+            expl_list.append(
+                QuestionStepResult(
+                    enonce=step.get("enonce") or step.get("contexte", ""),
+                    bonne_reponse=_correction(step),
+                    explication=step.get("explication", ""),
+                )
+            )
+
+        if score / total < seuil_pct:
+            raise HTTPException(
+                400,
+                f"Score insuffisant : {score}/{total} "
+                f"(minimum {round(seuil_pct * 100)} % requis)",
+            )
+
+        score_result = score
+        total_result = total
+        explications = expl_list
+        xp_awarded = round(lecon["xp_reward"] * (0.5 + 0.5 * score / total))
+        if is_boss:
+            xp_awarded *= 2
+    else:
+        xp_awarded = lecon["xp_reward"]
+
+    # ---- Persist ---------------------------------------------------------
     db.add(
         LeconProgression(
             utilisateur_id=user.id,
@@ -374,22 +688,25 @@ def complete_lecon(db: Session, user: Utilisateur, lecon_id: int) -> dict:
             date_completion=datetime.now(timezone.utc).replace(tzinfo=None),
         )
     )
-    user.xp_total = (user.xp_total or 0) + lecon["xp_reward"]
+    user.xp_total = (user.xp_total or 0) + xp_awarded
     db.flush()
     awarded = _check_and_award_badges(db, user)
     db.commit()
 
-    return {
-        "lecon_id": lecon_id,
-        "xp_gagne": lecon["xp_reward"],
-        "nouveaux_badges": [
+    return CompleteLeconResponse(
+        lecon_id=lecon_id,
+        xp_gagne=xp_awarded,
+        nouveaux_badges=[
             {
                 "code": b.code,
                 "xp": badges_data.get_badge_by_code(b.code)["xp_reward"],
             }
             for b in awarded
         ],
-    }
+        score=score_result,
+        total=total_result,
+        explications=explications,
+    )
 
 
 # =====================================================================
@@ -487,9 +804,22 @@ def get_progress(db: Session, user: Utilisateur) -> ProgressResponse:
         or 0
     )
 
+    xp_total = user.xp_total or 0
+    rang_boundaries = _xp_rang_boundaries(xp_total)
+
+    # Extract first name
+    parts = (user.nom or "?").split()
+    prenom = parts[0]
+
     return ProgressResponse(
-        xp_total=user.xp_total or 0,
-        xp_rang=get_xp_rang(user.xp_total or 0),
+        prenom=prenom,
+        niveau=user.niveau.value,
+        parcours_courant=user.niveau.value,
+        xp_total=xp_total,
+        xp_rang=get_xp_rang(xp_total),
+        xp_debut_rang=rang_boundaries["xp_debut_rang"],
+        xp_rang_suivant=rang_boundaries["xp_rang_suivant"],
+        rang_suivant=rang_boundaries["rang_suivant"],
         serie_actuelle=user.serie_actuelle or 0,
         quiz_fait=quiz is not None,
         quiz_score=quiz.score if quiz else None,
@@ -532,7 +862,29 @@ def get_leaderboard(db: Session, limit: int = 20) -> list[LeaderboardEntry]:
 
 
 # =====================================================================
-# Apports
+# Apports – list
+# =====================================================================
+
+def list_apports(db: Session, user: Utilisateur) -> list[ApportPalierResponse]:
+    result = []
+    for code, montant in PALIERS_CAPITAL.items():
+        reclame = _apport_already_redeemed(db, user.id, code)
+        eligible, detail = _check_apport_condition(db, user, code)
+        result.append(
+            ApportPalierResponse(
+                code=code,
+                libelle=PALIER_LIBELLES.get(code, code),
+                montant=montant,
+                reclame=reclame,
+                eligible=eligible and not reclame,
+                detail=detail,
+            )
+        )
+    return result
+
+
+# =====================================================================
+# Apports – redeem
 # =====================================================================
 
 def redeem_apport(db: Session, user: Utilisateur, code: str) -> ApportRedeemResponse:

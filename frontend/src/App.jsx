@@ -1,13 +1,20 @@
+import { lazy, Suspense } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import AdminRoute from './components/layout/AdminRoute'
 import AppLayout from './components/layout/AppLayout'
+import OnboardingGuard from './components/layout/OnboardingGuard'
 import ProtectedRoute from './components/layout/ProtectedRoute'
 import { AuthProvider } from './context/AuthContext'
+import { GamificationProvider } from './context/GamificationContext'
+import { ToastProvider } from './components/ui/Toast'
+import './components/ui/ui.css'
+import { MarketDataProvider } from './context/MarketDataProvider'
+import { RewardProvider } from './animations/rewards/RewardProvider'
+
+// Eagerly loaded (always needed immediately after auth)
 import Dashboard from './pages/Dashboard'
 import Login from './pages/Login'
 import Register from './pages/Register'
-import { ToastProvider } from './components/ui/Toast'
-import './components/ui/ui.css'
 import Markets from './pages/Markets'
 import AssetDetail from './pages/AssetDetail'
 import Portfolio from './pages/Portfolio'
@@ -17,7 +24,38 @@ import AI from './pages/AI'
 import Stress from './pages/Stress'
 import Insurance from './pages/Insurance'
 import Admin from './pages/Admin'
-import { MarketDataProvider } from './context/MarketDataProvider'
+
+// Lazy-loaded heavy pages
+const Onboarding = lazy(() => import('./pages/Onboarding'))
+const Learn      = lazy(() => import('./pages/Learn'))
+const LessonPlayer = lazy(() => import('./pages/lesson/LessonPlayer'))
+const Classement = lazy(() => import('./pages/Classement'))
+
+const AnimationsDevPage = import.meta.env.DEV
+  ? lazy(() => import('./pages/dev/AnimationsDevPage'))
+  : null
+
+function PageFallback() {
+  return (
+    <div style={{ display: 'grid', gap: 14, padding: 16 }}>
+      <div className="card" style={{ padding: 20 }}>
+        <div className="skeleton-stack">
+          <span className="skeleton-line" />
+          <span className="skeleton-line" />
+          <span className="skeleton-line" style={{ width: '70%' }} />
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function LessonFallback() {
+  return (
+    <div style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', background: 'var(--bg)' }}>
+      <PageFallback />
+    </div>
+  )
+}
 
 function AppRoutes() {
   return (
@@ -25,18 +63,64 @@ function AppRoutes() {
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
       <Route element={<ProtectedRoute />}>
-        <Route element={<AppLayout />}>
-          <Route index element={<Dashboard />} />
-          <Route path="markets" element={<Markets />} />
-          <Route path="markets/:symbole" element={<AssetDetail />} />
-          <Route path="orders" element={<Orders />} />
-          <Route path="portfolio" element={<Portfolio />} />
-          <Route path="risk" element={<Risk />} />
-          <Route path="ai" element={<AI />} />
-          <Route path="stress" element={<Stress />} />
-          <Route path="assurance" element={<Insurance />} />
-          <Route element={<AdminRoute />}>
-            <Route path="admin" element={<Admin />} />
+        {/* Onboarding – protected but no sidebar, lazily loaded */}
+        <Route
+          path="/onboarding"
+          element={
+            <Suspense fallback={<PageFallback />}>
+              <Onboarding />
+            </Suspense>
+          }
+        />
+        {/* All app pages – guarded: redirect to /onboarding if quiz not done */}
+        <Route element={<OnboardingGuard />}>
+          <Route
+            path="learn/lesson/:id"
+            element={
+              <Suspense fallback={<LessonFallback />}>
+                <LessonPlayer />
+              </Suspense>
+            }
+          />
+          <Route element={<AppLayout />}>
+            <Route index element={<Dashboard />} />
+            <Route path="markets" element={<Markets />} />
+            <Route path="markets/:symbole" element={<AssetDetail />} />
+            <Route path="orders" element={<Orders />} />
+            <Route path="portfolio" element={<Portfolio />} />
+            <Route path="risk" element={<Risk />} />
+            <Route path="ai" element={<AI />} />
+            <Route path="stress" element={<Stress />} />
+            <Route path="assurance" element={<Insurance />} />
+            <Route
+              path="learn"
+              element={
+                <Suspense fallback={<PageFallback />}>
+                  <Learn />
+                </Suspense>
+              }
+            />
+            <Route
+              path="classement"
+              element={
+                <Suspense fallback={<PageFallback />}>
+                  <Classement />
+                </Suspense>
+              }
+            />
+            <Route element={<AdminRoute />}>
+              <Route path="admin" element={<Admin />} />
+            </Route>
+            {AnimationsDevPage && (
+              <Route
+                path="dev/animations"
+                element={
+                  <Suspense fallback={null}>
+                    <AnimationsDevPage />
+                  </Suspense>
+                }
+              />
+            )}
           </Route>
         </Route>
       </Route>
@@ -51,7 +135,11 @@ export default function App() {
       <AuthProvider>
         <MarketDataProvider>
           <ToastProvider>
-            <AppRoutes />
+            <RewardProvider>
+              <GamificationProvider>
+                <AppRoutes />
+              </GamificationProvider>
+            </RewardProvider>
           </ToastProvider>
         </MarketDataProvider>
       </AuthProvider>

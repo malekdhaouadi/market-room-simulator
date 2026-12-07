@@ -1,4 +1,4 @@
-const locale = 'fr-FR'
+﻿const locale = 'fr-FR'
 const parisTimeZone = 'Europe/Paris'
 const indexSymbols = new Set(['^FCHI', '^STOXX50E', '^GDAXI', '^FTSE'])
 const forexDigits = new Map([
@@ -33,7 +33,7 @@ export function formatPct(value, digits = 2, withSign = true) {
     maximumFractionDigits: digits,
   }).format(Math.abs(amount))
   const sign = amount < 0 ? '−' : withSign && amount > 0 ? '+' : ''
-  return `${sign}${formatted}\u00a0%`
+  return `${sign}${formatted} %`
 }
 
 export function formatDate(value) {
@@ -88,7 +88,7 @@ export function priceUnit(symbole = '') {
 }
 
 export function formatPrice(symbole, value) {
-  if (indexSymbols.has(symbole)) return `${formatNumber(value, 2)}\u00a0pts`
+  if (indexSymbols.has(symbole)) return `${formatNumber(value, 2)} pts`
   if (forexDigits.has(symbole)) return formatNumber(value, forexDigits.get(symbole))
   return formatMoney(value, currencyOf(symbole))
 }

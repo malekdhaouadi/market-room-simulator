@@ -206,3 +206,22 @@
   border-bottom-color: var(--sceptre);
   color: var(--sceptre);
 }
+
+.page-icon-float {
+  animation: icon-float 3s ease-in-out infinite alternate;
+}
+
+@keyframes icon-float {
+  from { transform: translateY(0); }
+  to   { transform: translateY(-8px); }
+}
+
+.page-icon-float.no-float {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-icon-float {
+    animation: none;
+  }
+}

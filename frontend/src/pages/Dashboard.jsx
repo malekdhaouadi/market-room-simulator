@@ -2,6 +2,7 @@ import { useState } from 'react'
 import useAuth from '../context/useAuth'
 import AssetAllocationChart from './dashboard/PositionWeightChart'
 import OpenPositions from './dashboard/OpenPositions'
+import ParcoursCard from './dashboard/ParcoursCard'
 import PortfolioHistoryChart from './dashboard/PortfolioHistoryChart'
 import PortfolioStats from './dashboard/PortfolioStats'
 import RecentOrders from './dashboard/RecentOrders'
@@ -43,6 +44,7 @@ export default function Dashboard() {
         <RecentOrders resource={dashboard.orders} onRetry={dashboard.loadOrders} />
         <OpenPositions resource={dashboard.portfolio} onRetry={dashboard.loadPortfolio} />
       </div>
+      <ParcoursCard />
     </div>
   )
 }

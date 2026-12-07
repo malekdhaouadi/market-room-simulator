@@ -1,0 +1,194 @@
+/* Shared reward modal styles */
+
+.reward-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: color-mix(in srgb, var(--java) 72%, transparent);
+  animation: reward-fade-in var(--dur-base) var(--ease-out) both;
+}
+
+@keyframes reward-fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+.reward-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  width: min(100%, 420px);
+  max-height: 90vh;
+  overflow: auto;
+  padding: 32px 24px 24px;
+  border-radius: var(--radius-card);
+  background: var(--java);
+  color: var(--cream);
+  text-align: center;
+  animation: reward-slide-up var(--dur-base) var(--ease-pop) both;
+}
+
+@keyframes reward-slide-up {
+  from { transform: translateY(24px); opacity: 0; }
+  to   { transform: translateY(0);    opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reward-backdrop,
+  .reward-panel { animation: none; }
+}
+
+.reward-sprite-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Light-sweep shimmer on badge sprites */
+.reward-sweep {
+  position: relative;
+  overflow: hidden;
+}
+
+.reward-sweep::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    105deg,
+    transparent 35%,
+    color-mix(in srgb, var(--cream) 28%, transparent) 50%,
+    transparent 65%
+  );
+  transform: translateX(-100%);
+  animation: reward-sweep 1s var(--ease-out) 0.5s both;
+}
+
+@keyframes reward-sweep {
+  from { transform: translateX(-100%); }
+  to   { transform: translateX(200%);  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reward-sweep::after { animation: none; }
+}
+
+.reward-title {
+  font-family: var(--font-display);
+  font-size: clamp(20px, 4vw, 26px);
+  font-weight: 700;
+  color: var(--cream);
+  letter-spacing: 0.03em;
+}
+
+.reward-subtitle {
+  font-size: 13px;
+  color: color-mix(in srgb, var(--cream) 70%, var(--cerulean));
+}
+
+.reward-amount {
+  font-family: var(--font-mono);
+  font-size: clamp(28px, 5vw, 36px);
+  font-weight: 700;
+  color: var(--cerulean);
+}
+
+.reward-xp {
+  font-family: var(--font-mono);
+  font-size: 20px;
+  color: color-mix(in srgb, var(--cerulean) 80%, var(--cream));
+}
+
+.reward-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.reward-btn-primary {
+  width: 100%;
+  min-height: 42px;
+  border: 1px solid var(--cerulean);
+  border-radius: var(--radius-ctl);
+  background: color-mix(in srgb, var(--cerulean) 20%, transparent);
+  color: var(--cream);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out);
+}
+
+.reward-btn-primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--cerulean) 35%, transparent);
+}
+
+.reward-skip {
+  border: 0;
+  background: transparent;
+  color: color-mix(in srgb, var(--cream) 45%, transparent);
+  font-size: 12px;
+  cursor: pointer;
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+
+.reward-skip:hover { opacity: 1; }
+
+/* XP toast */
+.xp-toast {
+  position: fixed;
+  z-index: 55;
+  right: 16px;
+  bottom: 64px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: var(--radius-ctl);
+  background: var(--java);
+  border: 1px solid var(--cerulean);
+  color: var(--cerulean);
+  font-weight: 600;
+  pointer-events: none;
+  animation: xp-fly 2.2s var(--ease-out) both;
+}
+
+@keyframes xp-fly {
+  0%   { opacity: 0; transform: translateY(12px); }
+  15%  { opacity: 1; transform: translateY(0);    }
+  75%  { opacity: 1; transform: translateY(-24px);}
+  100% { opacity: 0; transform: translateY(-36px);}
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xp-toast { animation: none; }
+}
+
+/* Rank ring burst */
+.rank-ring {
+  position: absolute;
+  inset: -24px;
+  border-radius: 50%;
+  border: 3px solid var(--cerulean);
+  opacity: 0;
+  animation: ring-burst 0.7s var(--ease-pop) 0.3s both;
+}
+
+.rank-ring:nth-child(2) { animation-delay: 0.5s; }
+.rank-ring:nth-child(3) { animation-delay: 0.7s; }
+
+@keyframes ring-burst {
+  0%   { opacity: 0.9; transform: scale(0.4); }
+  100% { opacity: 0;   transform: scale(1.6); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rank-ring { animation: none; opacity: 0; }
+}

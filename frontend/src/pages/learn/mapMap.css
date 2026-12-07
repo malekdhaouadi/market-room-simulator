@@ -1,0 +1,103 @@
+/* Game map shell */
+.gm-wrap { position: relative; width: 100%; max-width: 980px; margin: 0 auto; overflow: hidden; border-radius: var(--radius-card); user-select: none; }
+.gm-img  { display: block; width: 100%; height: auto; }
+
+/* World header */
+.gm-world-header { display: flex; align-items: center; gap: 12px; padding: 10px 0 8px; }
+.gm-world-label  { font-family: var(--font-display); font-size: 15px; font-weight: 700; color: var(--sceptre); letter-spacing: .03em; }
+.gm-progress-bar { display: flex; gap: 4px; flex: 1; max-width: 160px; }
+.gm-progress-seg { flex: 1; height: 6px; border-radius: 3px; background: var(--surface-alt); overflow: hidden; transition: background var(--dur-base) var(--ease-out); }
+.gm-progress-seg.is-done { background: var(--sceptre); }
+.gm-progress-count { font-size: 12px; color: var(--text-dim); font-family: var(--font-mono); }
+
+/* Node overlay */
+.gm-node { position: absolute; transform: translate(-50%,-50%); display: flex; flex-direction: column; align-items: center; gap: 3px; }
+
+.gm-pad {
+  position: relative;
+  width: 44px; height: 44px;
+  border-radius: 50%;
+  display: grid; place-items: center;
+  border: 2px solid transparent;
+  background: transparent;
+  cursor: default;
+  transition: transform var(--dur-fast) var(--ease-pop);
+}
+.gm-pad.is-boss   { width: 54px; height: 54px; }
+.gm-pad.is-active { cursor: pointer; border-color: var(--cerulean); background: color-mix(in srgb, var(--cerulean) 25%, transparent); }
+.gm-pad.is-active:hover { transform: scale(1.12); }
+.gm-pad.is-done   { border-color: var(--cerulean); background: color-mix(in srgb, var(--cerulean) 20%, transparent); }
+.gm-pad.is-locked { background: color-mix(in srgb, var(--java) 55%, transparent); border-color: color-mix(in srgb, var(--java) 70%, transparent); }
+@media (prefers-reduced-motion: reduce) { .gm-pad.is-active:hover { transform: none; } }
+
+/* Pulsing ring */
+.gm-pulse { position: absolute; inset: -6px; border-radius: 50%; border: 2px solid var(--cerulean); opacity: 0; animation: gm-ring 2s var(--ease-out) infinite; pointer-events: none; }
+@keyframes gm-ring { 0% { opacity: .8; transform: scale(1); } 100% { opacity: 0; transform: scale(1.5); } }
+@media (prefers-reduced-motion: reduce) { .gm-pulse { animation: none; opacity: 0; } }
+
+/* Bubble */
+.gm-bubble {
+  position: absolute; bottom: calc(100% + 7px); left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap; padding: 3px 9px; border-radius: 8px;
+  background: var(--cerulean); color: var(--java);
+  font-size: 10px; font-weight: 700; pointer-events: none;
+  animation: gm-bounce 1.6s ease-in-out infinite alternate;
+}
+@keyframes gm-bounce { from { transform: translateX(-50%) translateY(0); } to { transform: translateX(-50%) translateY(-5px); } }
+@media (prefers-reduced-motion: reduce) { .gm-bubble { animation: none; } }
+
+/* Star burst */
+.gm-star { position: absolute; top: -6px; right: -6px; width: 16px; height: 16px; border-radius: 50%; background: var(--cerulean); color: var(--java); font-size: 9px; display: grid; place-items: center; animation: gm-star-pop .4s var(--ease-pop) both; pointer-events: none; }
+@keyframes gm-star-pop { from { opacity: 0; transform: scale(0); } to { opacity: 1; transform: scale(1); } }
+
+/* Node label */
+.gm-label { font-size: 9px; font-weight: 600; color: var(--text-on-dark); text-shadow: 0 1px 3px var(--java); max-width: 60px; text-align: center; line-height: 1.2; pointer-events: none; }
+
+/* Tooltip (locked) */
+.gm-tooltip-wrap { position: relative; }
+.gm-tooltip-wrap .gm-tooltip-text {
+  visibility: hidden; position: absolute; bottom: calc(100% + 8px); left: 50%;
+  transform: translateX(-50%);
+  background: var(--java); color: var(--cream);
+  font-size: 11px; padding: 4px 8px; border-radius: 6px; white-space: nowrap;
+  pointer-events: none; opacity: 0; transition: opacity var(--dur-fast) var(--ease-out); z-index: 10;
+}
+.gm-tooltip-wrap:hover .gm-tooltip-text,
+.gm-tooltip-wrap:focus-within .gm-tooltip-text { visibility: visible; opacity: 1; }
+
+/* Badge node */
+.gm-badge-node { position: absolute; transform: translate(-50%,-50%); display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: default; transition: filter var(--dur-base) var(--ease-out); }
+.gm-badge-node.is-locked   { filter: grayscale(1) opacity(.4); }
+.gm-badge-node.is-unlocked { filter: none; }
+.gm-badge-glow { animation: gm-glow-pulse 1.8s var(--ease-out) infinite alternate; }
+@keyframes gm-glow-pulse { from { filter: drop-shadow(0 0 4px var(--cerulean)); } to { filter: drop-shadow(0 0 12px var(--cerulean)); } }
+@media (prefers-reduced-motion: reduce) { .gm-badge-glow { animation: none; } }
+.gm-badge-label { font-size: 9px; font-weight: 700; color: var(--text-on-dark); text-shadow: 0 1px 3px var(--java); pointer-events: none; }
+
+/* Player token */
+.gm-token { position: absolute; transform: translate(-50%,-50%); pointer-events: none; z-index: 5; animation: gm-bob 1.4s ease-in-out infinite alternate; }
+@keyframes gm-bob { from { transform: translate(-50%,-50%) translateY(0); } to { transform: translate(-50%,-50%) translateY(-6px); } }
+.gm-token.is-hopping { animation: gm-hop 700ms var(--ease-pop) forwards; }
+@keyframes gm-hop { 0% { opacity: 1; transform: translate(-50%,-50%) scale(1); } 40% { opacity: 1; transform: translate(-50%,-150%) scale(1.2); } 100% { opacity: 1; transform: translate(-50%,-50%) scale(1); } }
+@media (prefers-reduced-motion: reduce) { .gm-token, .gm-token.is-hopping { animation: none; } }
+
+/* Calibrate overlay */
+.gm-calibrate-overlay { position: absolute; inset: 0; cursor: crosshair; z-index: 20; }
+.gm-calibrate-label { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--java); color: var(--cream); padding: 6px 14px; border-radius: var(--radius-ctl); font-family: var(--font-mono); font-size: 13px; z-index: 30; pointer-events: none; }
+
+/* Fallback map */
+.gm-fallback { display: flex; flex-direction: column; align-items: center; gap: 0; padding: 24px 16px; position: relative; }
+.gm-fallback-connector { width: 2px; height: 32px; background: repeating-linear-gradient(to bottom, var(--border-strong) 0, var(--border-strong) 6px, transparent 6px, transparent 12px); }
+.gm-fallback-node { position: relative; width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; border: 2px solid var(--border); background: var(--surface); cursor: default; transition: transform var(--dur-fast) var(--ease-pop); }
+.gm-fallback-node.is-boss   { width: 66px; height: 66px; }
+.gm-fallback-node.is-active { border-color: var(--cerulean); background: color-mix(in srgb, var(--cerulean) 20%, var(--surface)); cursor: pointer; }
+.gm-fallback-node.is-active:hover { transform: scale(1.1); }
+.gm-fallback-node.is-done   { border-color: var(--sceptre); background: var(--sceptre); }
+.gm-fallback-node.is-locked { opacity: .45; }
+@media (prefers-reduced-motion: reduce) { .gm-fallback-node.is-active:hover { transform: none; } }
+
+/* World-unlock toast */
+.gm-world-unlock { position: fixed; bottom: 48px; left: 50%; transform: translateX(-50%); background: var(--sceptre); color: var(--cream); padding: 10px 24px; border-radius: var(--radius-ctl); font-weight: 600; font-size: 14px; z-index: 40; pointer-events: none; animation: gm-world-toast 3s var(--ease-out) forwards; }
+@keyframes gm-world-toast { 0% { opacity: 0; transform: translateX(-50%) translateY(12px); } 12% { opacity: 1; transform: translateX(-50%) translateY(0); } 75% { opacity: 1; } 100% { opacity: 0; transform: translateX(-50%) translateY(-8px); } }
+@media (prefers-reduced-motion: reduce) { .gm-world-unlock { animation: none; display: none; } }

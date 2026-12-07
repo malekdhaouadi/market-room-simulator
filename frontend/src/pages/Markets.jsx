@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+﻿import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Search } from 'lucide-react'
 import * as marketApi from '../api/market'
@@ -10,6 +10,7 @@ import DataTable from '../components/ui/DataTable'
 import EmptyState from '../components/ui/EmptyState'
 import ErrorState from '../components/ui/ErrorState'
 import Skeleton from '../components/ui/Skeleton'
+import SpriteAnimation from '../animations/SpriteAnimation'
 import MarketQuoteBadge from '../components/market/MarketQuoteBadge'
 import {
   categoryForAsset,
@@ -229,7 +230,14 @@ export default function Markets() {
         </div>
       </header>
 
-      {loading && <Card title="Actifs disponibles"><Skeleton lines={7} /></Card>}
+      {loading && (
+        <Card title="Actifs disponibles">
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, padding: '32px 0' }}>
+            <SpriteAnimation sprite="chart-build" mode="loop" fps={8} size={140} alt="Chargement des marchés…" />
+            <span style={{ fontSize: 12, color: 'var(--text-dim)' }}>Chargement des marchés…</span>
+          </div>
+        </Card>
+      )}
       {!loading && error && <ErrorState message={error} onRetry={loadAssets} />}
       {!loading && !error && assets.length === 0 && (
         <EmptyState title="Aucun actif disponible" description="La liste des actifs est actuellement vide." />
