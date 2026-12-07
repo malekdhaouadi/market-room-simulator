@@ -3,13 +3,14 @@ from sqlalchemy.orm import relationship
 
 from app.database import Base
 from app.models.enums import Niveau, Role
+from app.models.types import EncryptedString
 
 
 class Utilisateur(Base):
     __tablename__ = "utilisateur"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    nom = Column(String(120), nullable=False)
+    nom = Column(EncryptedString, nullable=False) 
     email = Column(String(255), unique=True, nullable=False, index=True)
     mot_de_passe_hash = Column(String(255), nullable=False)
     role = Column(Enum(Role, name="role_enum"), nullable=False, default=Role.UTILISATEUR)

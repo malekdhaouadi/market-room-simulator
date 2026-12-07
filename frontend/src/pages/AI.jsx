@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+﻿import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import * as aiApi from '../api/ai'
 import * as marketApi from '../api/market'
 import { extractError } from '../api/errors'
@@ -10,10 +10,20 @@ import Pnl from '../components/ui/Pnl'
 import Skeleton from '../components/ui/Skeleton'
 import useAuth from '../context/useAuth'
 import useMarketData from '../context/useMarketData'
+import SpriteAnimation from '../animations/SpriteAnimation'
+import AiBrainLoader from './learn/AiBrainLoader'
 import { formatNumber, formatPct, formatPrice } from '../utils/format'
 import { favoritesStorageKey, readFavorites } from './markets/market-categories'
 import { CloseChart, GlobalImportance, PredictionExplanation, PredictionHistory } from './ai/AIVisualizations'
 import './ai.css'
+
+const AI_TIPS = [
+  'Random Forest combine de nombreux arbres de décision pour réduire le sur-apprentissage.',
+  'SHAP mesure la contribution de chaque variable à la prédiction finale.',
+  'Un accuracy élevé en entraînement ne garantit pas les performances futures.',
+  'La confiance proche de 50 % signale une indécision du modèle.',
+  'Les données de marché sont bruitées : le modèle apprend des tendances statistiques.',
+]
 
 function marketError(error) {
   return error.response?.status === 503 ? 'Cotation indisponible' : extractError(error)
@@ -24,6 +34,7 @@ export default function AI() {
   const { getQuote, getVariation, getHistory } = useMarketData()
   const storageKey = favoritesStorageKey(user?.id)
   const favorites = useMemo(() => readFavorites(storageKey), [storageKey])
+  const brainRef = useRef(null)
   const [assets, setAssets] = useState([])
   const [selectedSymbol, setSelectedSymbol] = useState('')
   const [assetsState, setAssetsState] = useState({ loading: true, error: '' })
@@ -172,7 +183,14 @@ export default function AI() {
           disabled={!selectedSymbol || retraining || predictionState.loading}
           onClick={() => void loadPrediction(selectedSymbol, true)}
         >
-          {retraining ? 'Réentraînement…' : 'Réentraîner'}
+          {retraining
+            ? (
+              <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <SpriteAnimation ref={brainRef} sprite="ai-brain" mode="loop" fps={9} endFrame={6} size={20} alt="" />
+                Réentraînement…
+              </span>
+            )
+            : 'Réentraîner'}
         </button>
         <span className="ai-cache-note">Cache du modèle : 6 h</span>
       </div>
@@ -216,7 +234,7 @@ export default function AI() {
             </Card>
 
             <Card title="Prédiction du modèle (demain)" className="ai-prediction-block">
-              {predictionState.loading && <Skeleton lines={6} />}
+              {predictionState.loading && <AiBrainLoader tips={AI_TIPS} />}
               {predictionState.error && <ErrorState message={predictionState.error} onRetry={() => void loadPrediction(selectedSymbol)} />}
               {!predictionState.loading && !predictionState.error && predictionState.data && (
                 <>

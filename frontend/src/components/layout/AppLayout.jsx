@@ -1,19 +1,23 @@
-import {
+﻿import {
   Activity,
   BrainCircuit,
   BriefcaseBusiness,
   ChartCandlestick,
   ClipboardList,
+  GraduationCap,
   LogOut,
   ShieldAlert,
+  Trophy,
   Users,
 } from 'lucide-react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import manifest from '../../animations/sprites.manifest.json'
 import useAuth from '../../context/useAuth'
 import useMarketData from '../../context/useMarketData'
 import ErrorBoundary from '../ErrorBoundary'
 import MarketPulse from '../market/MarketPulse'
 import MarketClock from './MarketClock'
+import TopbarChips from './TopbarChips'
 import './layout.css'
 import './account-menu.css'
 
@@ -26,6 +30,8 @@ const workspaceLinks = [
   { to: '/ai', label: 'Prédictions IA', Icon: BrainCircuit },
   { to: '/stress', label: 'Stress tests bancaires', Icon: Activity },
   { to: '/assurance', label: 'Assurance', Icon: ShieldAlert },
+  { to: '/learn', label: 'Apprendre', Icon: GraduationCap },
+  { to: '/classement', label: 'Classement', Icon: Trophy },
 ]
 
 const routeTitles = {
@@ -37,7 +43,9 @@ const routeTitles = {
   '/ai': { section: 'Intelligence de marché', title: 'Prédictions IA' },
   '/stress': { section: 'Gestion des risques', title: 'Stress tests bancaires' },
   '/assurance': { section: 'Assurance', title: 'Assurance' },
+  '/learn': { section: 'Formation', title: 'Apprendre' },
   '/admin': { section: 'Gestion', title: 'Administration' },
+  '/classement': { section: 'Formation', title: 'Classement' },
 }
 
 function getRouteTitle(pathname) {
@@ -45,18 +53,31 @@ function getRouteTitle(pathname) {
   const assetPath = /^\/markets\/([^/]+)$/.exec(pathname)
   if (assetPath) {
     let symbole = assetPath[1]
-    try {
-      symbole = decodeURIComponent(symbole)
-    } catch {
-      symbole = assetPath[1]
-    }
+    try { symbole = decodeURIComponent(symbole) } catch { symbole = assetPath[1] }
     return { section: 'Marchés', title: `Actif · ${symbole}` }
   }
   return { section: 'Espace de travail', title: 'Kairo' }
 }
 
 function initials(name = '') {
-  return name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toLocaleUpperCase('fr-FR') || '?'
+  return name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toLocaleUpperCase('fr-FR') || '?'
+}
+
+function AvatarDisplay({ user }) {
+  const avatarKey = user?.id ? localStorage.getItem(`kairo_avatar_${user.id}`) : null
+  const entry = avatarKey ? manifest[avatarKey] : null
+  if (entry && entry.type === 'static') {
+    return (
+      <img
+        className="account-avatar account-avatar-sprite"
+        src={entry.src}
+        alt=""
+        aria-hidden="true"
+        style={{ width: 32, height: 32, objectFit: 'contain', borderRadius: '50%' }}
+      />
+    )
+  }
+  return <span className="account-avatar" aria-hidden="true">{initials(user?.nom)}</span>
 }
 
 function UserMenu({ user, logout }) {
@@ -64,7 +85,7 @@ function UserMenu({ user, logout }) {
   return (
     <details className="account-menu">
       <summary className="account-trigger" aria-label="Ouvrir le menu du compte">
-        <span className="account-avatar" aria-hidden="true">{initials(user?.nom)}</span>
+        <AvatarDisplay user={user} />
         <span className="account-trigger-name">{user?.nom}</span>
       </summary>
       <div className="account-popover">
@@ -139,6 +160,7 @@ export default function AppLayout() {
             <span className="last-updated">
               Dernière mise à jour <span className="num">{lastUpdate || '—'}</span>
             </span>
+            <TopbarChips />
             <UserMenu user={user} logout={logout} />
           </div>
         </header>

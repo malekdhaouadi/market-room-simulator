@@ -4,7 +4,9 @@ import { extractError } from '../api/errors'
 import Card from '../components/ui/Card'
 import EmptyState from '../components/ui/EmptyState'
 import ErrorState from '../components/ui/ErrorState'
+import LevelBanner from '../components/ui/LevelBanner'
 import Skeleton from '../components/ui/Skeleton'
+import useAuth from '../context/useAuth'
 import { formatMoney, formatNumber, formatPct } from '../utils/format'
 import './insurance.css'
 
@@ -57,6 +59,7 @@ function ShapBars({ features }) {
 }
 
 export default function Insurance() {
+  const { user } = useAuth()
   const [profile, setProfile] = useState(initialProfile)
   const [calculation, setCalculation] = useState({ data: null, loading: false, error: '' })
   const [provision, setProvision] = useState({ data: null, loading: true, error: '' })
@@ -108,6 +111,7 @@ export default function Insurance() {
 
   return (
     <div className="insurance-page">
+      <LevelBanner minNiveau="INTERMEDIAIRE" userNiveau={user?.niveau ?? 'DEBUTANT'} />
       <div className="insurance-main-grid">
         <Card title="Profil de simulation" className="insurance-profile-card">
           <form className="insurance-form" onSubmit={submitSimulation}>

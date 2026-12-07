@@ -1,0 +1,125 @@
+{
+  "capital-chest": {
+    "type": "sheet",
+    "src": "/sprites/capital-chest.webp",
+    "cols": 3,
+    "rows": 3,
+    "frames": 9,
+    "cellW": 288,
+    "cellH": 310
+  },
+  "badge-debutant": {
+    "type": "sheet",
+    "src": "/sprites/badge-debutant.webp",
+    "cols": 3,
+    "rows": 3,
+    "frames": 9,
+    "cellW": 329,
+    "cellH": 329
+  },
+  "badge-intermediaire": {
+    "type": "sheet",
+    "src": "/sprites/badge-intermediaire.webp",
+    "cols": 3,
+    "rows": 3,
+    "frames": 9,
+    "cellW": 290,
+    "cellH": 327
+  },
+  "badge-expert": {
+    "type": "sheet",
+    "src": "/sprites/badge-expert.webp",
+    "cols": 3,
+    "rows": 3,
+    "frames": 9,
+    "cellW": 284,
+    "cellH": 329
+  },
+  "streak": {
+    "type": "sheet",
+    "src": "/sprites/streak.webp",
+    "cols": 4,
+    "rows": 2,
+    "frames": 8,
+    "cellW": 304,
+    "cellH": 312
+  },
+  "ai-brain": {
+    "type": "sheet",
+    "src": "/sprites/ai-brain.webp",
+    "cols": 4,
+    "rows": 2,
+    "frames": 8,
+    "cellW": 295,
+    "cellH": 279
+  },
+  "chart-build": {
+    "type": "sheet",
+    "src": "/sprites/chart-build.webp",
+    "cols": 4,
+    "rows": 2,
+    "frames": 8,
+    "cellW": 296,
+    "cellH": 322
+  },
+  "avatar-bull": {
+    "type": "static",
+    "src": "/sprites/avatar-bull.webp",
+    "w": 428,
+    "h": 428
+  },
+  "avatar-bear": {
+    "type": "static",
+    "src": "/sprites/avatar-bear.webp",
+    "w": 317,
+    "h": 317
+  },
+  "avatar-analyst": {
+    "type": "static",
+    "src": "/sprites/avatar-analyst.webp",
+    "w": 334,
+    "h": 334
+  },
+  "avatar-ai": {
+    "type": "static",
+    "src": "/sprites/avatar-ai.webp",
+    "w": 336,
+    "h": 336
+  },
+  "icon-market": {
+    "type": "static",
+    "src": "/sprites/icon-market.webp",
+    "w": 330,
+    "h": 330
+  },
+  "icon-ai": {
+    "type": "static",
+    "src": "/sprites/icon-ai.webp",
+    "w": 290,
+    "h": 290
+  },
+  "icon-risk": {
+    "type": "static",
+    "src": "/sprites/icon-risk.webp",
+    "w": 300,
+    "h": 300
+  },
+  "icon-stress": {
+    "type": "static",
+    "src": "/sprites/icon-stress.webp",
+    "w": 290,
+    "h": 290
+  },
+  "icon-insurance": {
+    "type": "static",
+    "src": "/sprites/icon-insurance.webp",
+    "w": 285,
+    "h": 285
+  },
+  "icon-portfolio": {
+    "type": "static",
+    "src": "/sprites/icon-portfolio.webp",
+    "w": 330,
+    "h": 330
+  }
+}

@@ -54,7 +54,7 @@ Priorités : Must (obligatoire), Should (important), Could (si le temps le perme
 ## Epic 4 : Portefeuille
 
 **US-12 (Must)** En tant qu'utilisateur, je veux avoir un portefeuille virtuel avec un capital de départ afin de m'entraîner sans risque réel.
-- Critère : capital initial de 100 000 unités virtuelles.
+- Critère : capital initial de 5 000 € virtuels.
 
 **US-13 (Must)** En tant qu'utilisateur, je veux voir mes positions ouvertes et fermées afin de suivre mes investissements.
 
@@ -141,6 +141,29 @@ Priorités : Must (obligatoire), Should (important), Could (si le temps le perme
 **US-37 (Could)** En tant que débutant, je veux suivre des modules de formation afin d'apprendre les bases du trading.
 
 **US-38 (Could)** En tant que débutant, je veux passer des quiz afin de vérifier mes connaissances.
+
+**US-47 (Should)** En tant qu'utilisateur, je veux progresser à travers des leçons pédagogiques variées (cartes, QCM, vrai/faux, calcul, ordonner, associer, scénario) afin d'apprendre efficacement par la pratique.
+- Critère : 12 leçons, 4 par parcours, 8 à 10 étapes chacune; au moins 4 types d'étape par parcours, une question après chaque carte de concept et réponses masquées en lecture.
+- Critère : contenu cohérent avec le capital de départ de 5 000 €, frais de 0,1 %, avertissement de risque à 20 %, protections stop-loss/take-profit, VaR 95 %, SHAP et calcul actuariel de prime pure.
+
+**US-48 (Should)** En tant qu'utilisateur, je veux vérifier ma réponse à une étape sans valider la leçon afin d'avoir un retour immédiat.
+- Critère : POST /gamification/lecon/{id}/verifier retourne correct, correction, explication sans effet de bord.
+
+**US-49 (Should)** En tant qu'utilisateur, je veux que les leçons boss (Épreuve) exigent 75 % de réussite afin de valider mes acquis sérieusement.
+- Critère : leçon ordre=4, boss=true, seuil=75, introduction de deux lignes, 8 questions et XP calculée selon la formule de score puis multipliée par 2.
+
+**US-50 (Could)** En tant qu'utilisateur Intermédiaire, je veux pouvoir réviser le parcours Débutant sans être bloqué, et commencer mon parcours Intermédiaire directement.
+- Critère : sequential locking par parcours uniquement; un INTERMEDIAIRE accède à la leçon 5 sans prérequis Débutant.
+- Critère : un utilisateur DEBUTANT reçoit 403 pour une leçon INTERMEDIAIRE; un INTERMEDIAIRE peut réviser les leçons Débutant.
+
+**US-44 (Should)** En tant qu'utilisateur, je veux soumettre mes réponses à la fin d'une leçon afin de valider mes acquis et recevoir des explications.
+- Critère : score recalculé sur toutes les questions; minimum 66 % (75 % pour boss), HTTP 400 sous le seuil; XP proportionnel au score et explications révélées.
+
+**US-45 (Should)** En tant qu'utilisateur, je veux voir la liste des paliers de capital avec leur statut d'éligibilité afin de savoir ce qu'il me reste à accomplir.
+- Critère : `GET /gamification/apports` retourne les 6 paliers avec `eligible`, `reclame` et `detail` sans créditer le solde.
+
+**US-46 (Could)** En tant qu'utilisateur, je veux voir mon prénom, mon niveau, mon rang actuel et les XP nécessaires au rang suivant dans ma progression afin de me fixer un objectif clair.
+- Critère : `GET /gamification/progress` retourne `prenom`, `niveau`, `xp_debut_rang`, `xp_rang_suivant`, `rang_suivant`.
 
 ---
 

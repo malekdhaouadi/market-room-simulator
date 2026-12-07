@@ -1,0 +1,478 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>Sprites preview — Kairo</title>
+  <style>
+body { font-family: system-ui, sans-serif; margin: 0; background: #111; color: #eee; }
+h1   { padding: 1rem 1.5rem; margin: 0; font-size: 1.1rem; letter-spacing: .05em; }
+h2   { font-size: .9rem; margin: .75rem 1.5rem .25rem; color: #aaa; }
+.stage-row  { display: flex; gap: 1rem; padding: .5rem 1.5rem 1.5rem; flex-wrap: wrap; }
+.stage      { border-radius: 6px; padding: 12px; display: inline-block; }
+.stage-label{ font-size: .7rem; opacity: .6; margin-bottom: 4px; }
+canvas      { display: block; image-rendering: pixelated; }
+.controls   { padding: .25rem 1.5rem; display: flex; align-items: center; gap: 1rem;
+              font-size: .8rem; }
+button      { padding: 2px 10px; cursor: pointer; }
+table       { border-collapse: collapse; margin: 1.5rem; font-size: .8rem; }
+th, td      { border: 1px solid #444; padding: 4px 10px; text-align: left; }
+th          { background: #222; }
+  </style>
+</head>
+<body>
+<h1>Sprites preview — Kairo</h1>
+<h2>capital-chest &mdash; sheet 3×3 | 9 frames | cell 288×310px</h2><div class="controls"><button id="step-capital-chest">Step</button><button id="play-capital-chest">Play</button><button id="stop-capital-chest">Stop</button><span>Frame: <span id="fi-capital-chest">0</span>/8</span></div><div class="stage-row"><div class="stage" style="background:#F5EFC6"><div class="stage-label">Cream</div><canvas class="sheet-capital-chest" width="288" height="310"></canvas></div><div class="stage" style="background:#dce9f4"><div class="stage-label">Cerulean tint</div><canvas class="sheet-capital-chest" width="288" height="310"></canvas></div><div class="stage" style="background:#231815"><div class="stage-label">Dark brown</div><canvas class="sheet-capital-chest" width="288" height="310"></canvas></div></div>
+<h2>badge-debutant &mdash; sheet 3×3 | 9 frames | cell 329×329px</h2><div class="controls"><button id="step-badge-debutant">Step</button><button id="play-badge-debutant">Play</button><button id="stop-badge-debutant">Stop</button><span>Frame: <span id="fi-badge-debutant">0</span>/8</span></div><div class="stage-row"><div class="stage" style="background:#F5EFC6"><div class="stage-label">Cream</div><canvas class="sheet-badge-debutant" width="329" height="329"></canvas></div><div class="stage" style="background:#dce9f4"><div class="stage-label">Cerulean tint</div><canvas class="sheet-badge-debutant" width="329" height="329"></canvas></div><div class="stage" style="background:#231815"><div class="stage-label">Dark brown</div><canvas class="sheet-badge-debutant" width="329" height="329"></canvas></div></div>
+<h2>badge-intermediaire &mdash; sheet 3×3 | 9 frames | cell 290×327px</h2><div class="controls"><button id="step-badge-intermediaire">Step</button><button id="play-badge-intermediaire">Play</button><button id="stop-badge-intermediaire">Stop</button><span>Frame: <span id="fi-badge-intermediaire">0</span>/8</span></div><div class="stage-row"><div class="stage" style="background:#F5EFC6"><div class="stage-label">Cream</div><canvas class="sheet-badge-intermediaire" width="290" height="327"></canvas></div><div class="stage" style="background:#dce9f4"><div class="stage-label">Cerulean tint</div><canvas class="sheet-badge-intermediaire" width="290" height="327"></canvas></div><div class="stage" style="background:#231815"><div class="stage-label">Dark brown</div><canvas class="sheet-badge-intermediaire" width="290" height="327"></canvas></div></div>
+<h2>badge-expert &mdash; sheet 3×3 | 9 frames | cell 284×329px</h2><div class="controls"><button id="step-badge-expert">Step</button><button id="play-badge-expert">Play</button><button id="stop-badge-expert">Stop</button><span>Frame: <span id="fi-badge-expert">0</span>/8</span></div><div class="stage-row"><div class="stage" style="background:#F5EFC6"><div class="stage-label">Cream</div><canvas class="sheet-badge-expert" width="284" height="329"></canvas></div><div class="stage" style="background:#dce9f4"><div class="stage-label">Cerulean tint</div><canvas class="sheet-badge-expert" width="284" height="329"></canvas></div><div class="stage" style="background:#231815"><div class="stage-label">Dark brown</div><canvas class="sheet-badge-expert" width="284" height="329"></canvas></div></div>
+<h2>streak &mdash; sheet 4×2 | 8 frames | cell 304×312px</h2><div class="controls"><button id="step-streak">Step</button><button id="play-streak">Play</button><button id="stop-streak">Stop</button><span>Frame: <span id="fi-streak">0</span>/7</span></div><div class="stage-row"><div class="stage" style="background:#F5EFC6"><div class="stage-label">Cream</div><canvas class="sheet-streak" width="304" height="312"></canvas></div><div class="stage" style="background:#dce9f4"><div class="stage-label">Cerulean tint</div><canvas class="sheet-streak" width="304" height="312"></canvas></div><div class="stage" style="background:#231815"><div class="stage-label">Dark brown</div><canvas class="sheet-streak" width="304" height="312"></canvas></div></div>
+<h2>ai-brain &mdash; sheet 4×2 | 8 frames | cell 295×279px</h2><div class="controls"><button id="step-ai-brain">Step</button><button id="play-ai-brain">Play</button><button id="stop-ai-brain">Stop</button><span>Frame: <span id="fi-ai-brain">0</span>/7</span></div><div class="stage-row"><div class="stage" style="background:#F5EFC6"><div class="stage-label">Cream</div><canvas class="sheet-ai-brain" width="295" height="279"></canvas></div><div class="stage" style="background:#dce9f4"><div class="stage-label">Cerulean tint</div><canvas class="sheet-ai-brain" width="295" height="279"></canvas></div><div class="stage" style="background:#231815"><div class="stage-label">Dark brown</div><canvas class="sheet-ai-brain" width="295" height="279"></canvas></div></div>
+<h2>chart-build &mdash; sheet 4×2 | 8 frames | cell 296×322px</h2><div class="controls"><button id="step-chart-build">Step</button><button id="play-chart-build">Play</button><button id="stop-chart-build">Stop</button><span>Frame: <span id="fi-chart-build">0</span>/7</span></div><div class="stage-row"><div class="stage" style="background:#F5EFC6"><div class="stage-label">Cream</div><canvas class="sheet-chart-build" width="296" height="322"></canvas></div><div class="stage" style="background:#dce9f4"><div class="stage-label">Cerulean tint</div><canvas class="sheet-chart-build" width="296" height="322"></canvas></div><div class="stage" style="background:#231815"><div class="stage-label">Dark brown</div><canvas class="sheet-chart-build" width="296" height="322"></canvas></div></div>
+<h2>avatar-bull &mdash; static 428×428px</h2><div class="stage-row"><div class="stage" style="background:#F5EFC6"><div class="stage-label">Cream</div><canvas class="static-avatar-bull" width="428" height="428"></canvas></div><div class="stage" style="background:#dce9f4"><div class="stage-label">Cerulean tint</div><canvas class="static-avatar-bull" width="428" height="428"></canvas></div><div class="stage" style="background:#231815"><div class="stage-label">Dark brown</div><canvas class="static-avatar-bull" width="428" height="428"></canvas></div></div>
+<h2>avatar-bear &mdash; static 317×317px</h2><div class="stage-row"><div class="stage" style="background:#F5EFC6"><div class="stage-label">Cream</div><canvas class="static-avatar-bear" width="317" height="317"></canvas></div><div class="stage" style="background:#dce9f4"><div class="stage-label">Cerulean tint</div><canvas class="static-avatar-bear" width="317" height="317"></canvas></div><div class="stage" style="background:#231815"><div class="stage-label">Dark brown</div><canvas class="static-avatar-bear" width="317" height="317"></canvas></div></div>
+<h2>avatar-analyst &mdash; static 334×334px</h2><div class="stage-row"><div class="stage" style="background:#F5EFC6"><div class="stage-label">Cream</div><canvas class="static-avatar-analyst" width="334" height="334"></canvas></div><div class="stage" style="background:#dce9f4"><div class="stage-label">Cerulean tint</div><canvas class="static-avatar-analyst" width="334" height="334"></canvas></div><div class="stage" style="background:#231815"><div class="stage-label">Dark brown</div><canvas class="static-avatar-analyst" width="334" height="334"></canvas></div></div>
+<h2>avatar-ai &mdash; static 336×336px</h2><div class="stage-row"><div class="stage" style="background:#F5EFC6"><div class="stage-label">Cream</div><canvas class="static-avatar-ai" width="336" height="336"></canvas></div><div class="stage" style="background:#dce9f4"><div class="stage-label">Cerulean tint</div><canvas class="static-avatar-ai" width="336" height="336"></canvas></div><div class="stage" style="background:#231815"><div class="stage-label">Dark brown</div><canvas class="static-avatar-ai" width="336" height="336"></canvas></div></div>
+<h2>icon-market &mdash; static 330×330px</h2><div class="stage-row"><div class="stage" style="background:#F5EFC6"><div class="stage-label">Cream</div><canvas class="static-icon-market" width="330" height="330"></canvas></div><div class="stage" style="background:#dce9f4"><div class="stage-label">Cerulean tint</div><canvas class="static-icon-market" width="330" height="330"></canvas></div><div class="stage" style="background:#231815"><div class="stage-label">Dark brown</div><canvas class="static-icon-market" width="330" height="330"></canvas></div></div>
+<h2>icon-ai &mdash; static 290×290px</h2><div class="stage-row"><div class="stage" style="background:#F5EFC6"><div class="stage-label">Cream</div><canvas class="static-icon-ai" width="290" height="290"></canvas></div><div class="stage" style="background:#dce9f4"><div class="stage-label">Cerulean tint</div><canvas class="static-icon-ai" width="290" height="290"></canvas></div><div class="stage" style="background:#231815"><div class="stage-label">Dark brown</div><canvas class="static-icon-ai" width="290" height="290"></canvas></div></div>
+<h2>icon-risk &mdash; static 300×300px</h2><div class="stage-row"><div class="stage" style="background:#F5EFC6"><div class="stage-label">Cream</div><canvas class="static-icon-risk" width="300" height="300"></canvas></div><div class="stage" style="background:#dce9f4"><div class="stage-label">Cerulean tint</div><canvas class="static-icon-risk" width="300" height="300"></canvas></div><div class="stage" style="background:#231815"><div class="stage-label">Dark brown</div><canvas class="static-icon-risk" width="300" height="300"></canvas></div></div>
+<h2>icon-stress &mdash; static 290×290px</h2><div class="stage-row"><div class="stage" style="background:#F5EFC6"><div class="stage-label">Cream</div><canvas class="static-icon-stress" width="290" height="290"></canvas></div><div class="stage" style="background:#dce9f4"><div class="stage-label">Cerulean tint</div><canvas class="static-icon-stress" width="290" height="290"></canvas></div><div class="stage" style="background:#231815"><div class="stage-label">Dark brown</div><canvas class="static-icon-stress" width="290" height="290"></canvas></div></div>
+<h2>icon-insurance &mdash; static 285×285px</h2><div class="stage-row"><div class="stage" style="background:#F5EFC6"><div class="stage-label">Cream</div><canvas class="static-icon-insurance" width="285" height="285"></canvas></div><div class="stage" style="background:#dce9f4"><div class="stage-label">Cerulean tint</div><canvas class="static-icon-insurance" width="285" height="285"></canvas></div><div class="stage" style="background:#231815"><div class="stage-label">Dark brown</div><canvas class="static-icon-insurance" width="285" height="285"></canvas></div></div>
+<h2>icon-portfolio &mdash; static 330×330px</h2><div class="stage-row"><div class="stage" style="background:#F5EFC6"><div class="stage-label">Cream</div><canvas class="static-icon-portfolio" width="330" height="330"></canvas></div><div class="stage" style="background:#dce9f4"><div class="stage-label">Cerulean tint</div><canvas class="static-icon-portfolio" width="330" height="330"></canvas></div><div class="stage" style="background:#231815"><div class="stage-label">Dark brown</div><canvas class="static-icon-portfolio" width="330" height="330"></canvas></div></div><h2>Summary</h2><table><tr><th>Name</th><th>Type</th><th>Grid</th><th>Frames</th><th>Size</th><th>Path</th></tr><tr><td>capital-chest</td><td>sheet</td><td>3×3</td><td>9</td><td>288×310</td><td><a href="/sprites/capital-chest.webp">/sprites/capital-chest.webp</a></td></tr>
+<tr><td>badge-debutant</td><td>sheet</td><td>3×3</td><td>9</td><td>329×329</td><td><a href="/sprites/badge-debutant.webp">/sprites/badge-debutant.webp</a></td></tr>
+<tr><td>badge-intermediaire</td><td>sheet</td><td>3×3</td><td>9</td><td>290×327</td><td><a href="/sprites/badge-intermediaire.webp">/sprites/badge-intermediaire.webp</a></td></tr>
+<tr><td>badge-expert</td><td>sheet</td><td>3×3</td><td>9</td><td>284×329</td><td><a href="/sprites/badge-expert.webp">/sprites/badge-expert.webp</a></td></tr>
+<tr><td>streak</td><td>sheet</td><td>4×2</td><td>8</td><td>304×312</td><td><a href="/sprites/streak.webp">/sprites/streak.webp</a></td></tr>
+<tr><td>ai-brain</td><td>sheet</td><td>4×2</td><td>8</td><td>295×279</td><td><a href="/sprites/ai-brain.webp">/sprites/ai-brain.webp</a></td></tr>
+<tr><td>chart-build</td><td>sheet</td><td>4×2</td><td>8</td><td>296×322</td><td><a href="/sprites/chart-build.webp">/sprites/chart-build.webp</a></td></tr>
+<tr><td>avatar-bull</td><td>static</td><td>—</td><td>—</td><td>428×428</td><td><a href="/sprites/avatar-bull.webp">/sprites/avatar-bull.webp</a></td></tr>
+<tr><td>avatar-bear</td><td>static</td><td>—</td><td>—</td><td>317×317</td><td><a href="/sprites/avatar-bear.webp">/sprites/avatar-bear.webp</a></td></tr>
+<tr><td>avatar-analyst</td><td>static</td><td>—</td><td>—</td><td>334×334</td><td><a href="/sprites/avatar-analyst.webp">/sprites/avatar-analyst.webp</a></td></tr>
+<tr><td>avatar-ai</td><td>static</td><td>—</td><td>—</td><td>336×336</td><td><a href="/sprites/avatar-ai.webp">/sprites/avatar-ai.webp</a></td></tr>
+<tr><td>icon-market</td><td>static</td><td>—</td><td>—</td><td>330×330</td><td><a href="/sprites/icon-market.webp">/sprites/icon-market.webp</a></td></tr>
+<tr><td>icon-ai</td><td>static</td><td>—</td><td>—</td><td>290×290</td><td><a href="/sprites/icon-ai.webp">/sprites/icon-ai.webp</a></td></tr>
+<tr><td>icon-risk</td><td>static</td><td>—</td><td>—</td><td>300×300</td><td><a href="/sprites/icon-risk.webp">/sprites/icon-risk.webp</a></td></tr>
+<tr><td>icon-stress</td><td>static</td><td>—</td><td>—</td><td>290×290</td><td><a href="/sprites/icon-stress.webp">/sprites/icon-stress.webp</a></td></tr>
+<tr><td>icon-insurance</td><td>static</td><td>—</td><td>—</td><td>285×285</td><td><a href="/sprites/icon-insurance.webp">/sprites/icon-insurance.webp</a></td></tr>
+<tr><td>icon-portfolio</td><td>static</td><td>—</td><td>—</td><td>330×330</td><td><a href="/sprites/icon-portfolio.webp">/sprites/icon-portfolio.webp</a></td></tr></table><script>
+(function() {
+  var e = {"type": "sheet", "src": "/sprites/capital-chest.webp", "cols": 3, "rows": 3, "frames": 9, "cellW": 288, "cellH": 310};
+  var img = new Image();
+  img.onload = function() {
+    var canvases = document.querySelectorAll('.sheet-capital-chest');
+    var frame = 0;
+    var total = e.frames;
+    document.getElementById('step-capital-chest').onclick = function() {
+      frame = (frame + 1) % total;
+      draw();
+    };
+    document.getElementById('play-capital-chest').onclick = function() {
+      clearInterval(window['iv_capital-chest']);
+      window['iv_capital-chest'] = setInterval(function() {
+        frame = (frame + 1) % total;
+        draw();
+      }, 100);
+    };
+    document.getElementById('stop-capital-chest').onclick = function() {
+      clearInterval(window['iv_capital-chest']);
+    };
+    draw();
+    function draw() {
+      document.getElementById('fi-capital-chest').textContent = frame;
+      canvases.forEach(function(cv) {
+        var ctx = cv.getContext('2d');
+        ctx.clearRect(0, 0, cv.width, cv.height);
+        var col = frame % e.cols;
+        var row = Math.floor(frame / e.cols);
+        ctx.drawImage(img,
+          col * e.cellW, row * e.cellH, e.cellW, e.cellH,
+          0, 0, e.cellW, e.cellH);
+        ctx.strokeStyle = 'rgba(255,0,0,0.35)';
+        ctx.strokeRect(0, 0, e.cellW, e.cellH);
+      });
+    }
+  };
+  img.src = e.src;
+})();
+
+(function() {
+  var e = {"type": "sheet", "src": "/sprites/badge-debutant.webp", "cols": 3, "rows": 3, "frames": 9, "cellW": 329, "cellH": 329};
+  var img = new Image();
+  img.onload = function() {
+    var canvases = document.querySelectorAll('.sheet-badge-debutant');
+    var frame = 0;
+    var total = e.frames;
+    document.getElementById('step-badge-debutant').onclick = function() {
+      frame = (frame + 1) % total;
+      draw();
+    };
+    document.getElementById('play-badge-debutant').onclick = function() {
+      clearInterval(window['iv_badge-debutant']);
+      window['iv_badge-debutant'] = setInterval(function() {
+        frame = (frame + 1) % total;
+        draw();
+      }, 100);
+    };
+    document.getElementById('stop-badge-debutant').onclick = function() {
+      clearInterval(window['iv_badge-debutant']);
+    };
+    draw();
+    function draw() {
+      document.getElementById('fi-badge-debutant').textContent = frame;
+      canvases.forEach(function(cv) {
+        var ctx = cv.getContext('2d');
+        ctx.clearRect(0, 0, cv.width, cv.height);
+        var col = frame % e.cols;
+        var row = Math.floor(frame / e.cols);
+        ctx.drawImage(img,
+          col * e.cellW, row * e.cellH, e.cellW, e.cellH,
+          0, 0, e.cellW, e.cellH);
+        ctx.strokeStyle = 'rgba(255,0,0,0.35)';
+        ctx.strokeRect(0, 0, e.cellW, e.cellH);
+      });
+    }
+  };
+  img.src = e.src;
+})();
+
+(function() {
+  var e = {"type": "sheet", "src": "/sprites/badge-intermediaire.webp", "cols": 3, "rows": 3, "frames": 9, "cellW": 290, "cellH": 327};
+  var img = new Image();
+  img.onload = function() {
+    var canvases = document.querySelectorAll('.sheet-badge-intermediaire');
+    var frame = 0;
+    var total = e.frames;
+    document.getElementById('step-badge-intermediaire').onclick = function() {
+      frame = (frame + 1) % total;
+      draw();
+    };
+    document.getElementById('play-badge-intermediaire').onclick = function() {
+      clearInterval(window['iv_badge-intermediaire']);
+      window['iv_badge-intermediaire'] = setInterval(function() {
+        frame = (frame + 1) % total;
+        draw();
+      }, 100);
+    };
+    document.getElementById('stop-badge-intermediaire').onclick = function() {
+      clearInterval(window['iv_badge-intermediaire']);
+    };
+    draw();
+    function draw() {
+      document.getElementById('fi-badge-intermediaire').textContent = frame;
+      canvases.forEach(function(cv) {
+        var ctx = cv.getContext('2d');
+        ctx.clearRect(0, 0, cv.width, cv.height);
+        var col = frame % e.cols;
+        var row = Math.floor(frame / e.cols);
+        ctx.drawImage(img,
+          col * e.cellW, row * e.cellH, e.cellW, e.cellH,
+          0, 0, e.cellW, e.cellH);
+        ctx.strokeStyle = 'rgba(255,0,0,0.35)';
+        ctx.strokeRect(0, 0, e.cellW, e.cellH);
+      });
+    }
+  };
+  img.src = e.src;
+})();
+
+(function() {
+  var e = {"type": "sheet", "src": "/sprites/badge-expert.webp", "cols": 3, "rows": 3, "frames": 9, "cellW": 284, "cellH": 329};
+  var img = new Image();
+  img.onload = function() {
+    var canvases = document.querySelectorAll('.sheet-badge-expert');
+    var frame = 0;
+    var total = e.frames;
+    document.getElementById('step-badge-expert').onclick = function() {
+      frame = (frame + 1) % total;
+      draw();
+    };
+    document.getElementById('play-badge-expert').onclick = function() {
+      clearInterval(window['iv_badge-expert']);
+      window['iv_badge-expert'] = setInterval(function() {
+        frame = (frame + 1) % total;
+        draw();
+      }, 100);
+    };
+    document.getElementById('stop-badge-expert').onclick = function() {
+      clearInterval(window['iv_badge-expert']);
+    };
+    draw();
+    function draw() {
+      document.getElementById('fi-badge-expert').textContent = frame;
+      canvases.forEach(function(cv) {
+        var ctx = cv.getContext('2d');
+        ctx.clearRect(0, 0, cv.width, cv.height);
+        var col = frame % e.cols;
+        var row = Math.floor(frame / e.cols);
+        ctx.drawImage(img,
+          col * e.cellW, row * e.cellH, e.cellW, e.cellH,
+          0, 0, e.cellW, e.cellH);
+        ctx.strokeStyle = 'rgba(255,0,0,0.35)';
+        ctx.strokeRect(0, 0, e.cellW, e.cellH);
+      });
+    }
+  };
+  img.src = e.src;
+})();
+
+(function() {
+  var e = {"type": "sheet", "src": "/sprites/streak.webp", "cols": 4, "rows": 2, "frames": 8, "cellW": 304, "cellH": 312};
+  var img = new Image();
+  img.onload = function() {
+    var canvases = document.querySelectorAll('.sheet-streak');
+    var frame = 0;
+    var total = e.frames;
+    document.getElementById('step-streak').onclick = function() {
+      frame = (frame + 1) % total;
+      draw();
+    };
+    document.getElementById('play-streak').onclick = function() {
+      clearInterval(window['iv_streak']);
+      window['iv_streak'] = setInterval(function() {
+        frame = (frame + 1) % total;
+        draw();
+      }, 100);
+    };
+    document.getElementById('stop-streak').onclick = function() {
+      clearInterval(window['iv_streak']);
+    };
+    draw();
+    function draw() {
+      document.getElementById('fi-streak').textContent = frame;
+      canvases.forEach(function(cv) {
+        var ctx = cv.getContext('2d');
+        ctx.clearRect(0, 0, cv.width, cv.height);
+        var col = frame % e.cols;
+        var row = Math.floor(frame / e.cols);
+        ctx.drawImage(img,
+          col * e.cellW, row * e.cellH, e.cellW, e.cellH,
+          0, 0, e.cellW, e.cellH);
+        ctx.strokeStyle = 'rgba(255,0,0,0.35)';
+        ctx.strokeRect(0, 0, e.cellW, e.cellH);
+      });
+    }
+  };
+  img.src = e.src;
+})();
+
+(function() {
+  var e = {"type": "sheet", "src": "/sprites/ai-brain.webp", "cols": 4, "rows": 2, "frames": 8, "cellW": 295, "cellH": 279};
+  var img = new Image();
+  img.onload = function() {
+    var canvases = document.querySelectorAll('.sheet-ai-brain');
+    var frame = 0;
+    var total = e.frames;
+    document.getElementById('step-ai-brain').onclick = function() {
+      frame = (frame + 1) % total;
+      draw();
+    };
+    document.getElementById('play-ai-brain').onclick = function() {
+      clearInterval(window['iv_ai-brain']);
+      window['iv_ai-brain'] = setInterval(function() {
+        frame = (frame + 1) % total;
+        draw();
+      }, 100);
+    };
+    document.getElementById('stop-ai-brain').onclick = function() {
+      clearInterval(window['iv_ai-brain']);
+    };
+    draw();
+    function draw() {
+      document.getElementById('fi-ai-brain').textContent = frame;
+      canvases.forEach(function(cv) {
+        var ctx = cv.getContext('2d');
+        ctx.clearRect(0, 0, cv.width, cv.height);
+        var col = frame % e.cols;
+        var row = Math.floor(frame / e.cols);
+        ctx.drawImage(img,
+          col * e.cellW, row * e.cellH, e.cellW, e.cellH,
+          0, 0, e.cellW, e.cellH);
+        ctx.strokeStyle = 'rgba(255,0,0,0.35)';
+        ctx.strokeRect(0, 0, e.cellW, e.cellH);
+      });
+    }
+  };
+  img.src = e.src;
+})();
+
+(function() {
+  var e = {"type": "sheet", "src": "/sprites/chart-build.webp", "cols": 4, "rows": 2, "frames": 8, "cellW": 296, "cellH": 322};
+  var img = new Image();
+  img.onload = function() {
+    var canvases = document.querySelectorAll('.sheet-chart-build');
+    var frame = 0;
+    var total = e.frames;
+    document.getElementById('step-chart-build').onclick = function() {
+      frame = (frame + 1) % total;
+      draw();
+    };
+    document.getElementById('play-chart-build').onclick = function() {
+      clearInterval(window['iv_chart-build']);
+      window['iv_chart-build'] = setInterval(function() {
+        frame = (frame + 1) % total;
+        draw();
+      }, 100);
+    };
+    document.getElementById('stop-chart-build').onclick = function() {
+      clearInterval(window['iv_chart-build']);
+    };
+    draw();
+    function draw() {
+      document.getElementById('fi-chart-build').textContent = frame;
+      canvases.forEach(function(cv) {
+        var ctx = cv.getContext('2d');
+        ctx.clearRect(0, 0, cv.width, cv.height);
+        var col = frame % e.cols;
+        var row = Math.floor(frame / e.cols);
+        ctx.drawImage(img,
+          col * e.cellW, row * e.cellH, e.cellW, e.cellH,
+          0, 0, e.cellW, e.cellH);
+        ctx.strokeStyle = 'rgba(255,0,0,0.35)';
+        ctx.strokeRect(0, 0, e.cellW, e.cellH);
+      });
+    }
+  };
+  img.src = e.src;
+})();
+
+(function() {
+  var e = {"type": "static", "src": "/sprites/avatar-bull.webp", "w": 428, "h": 428};
+  var img = new Image();
+  img.onload = function() {
+    document.querySelectorAll('.static-avatar-bull').forEach(function(cv) {
+      var ctx = cv.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      ctx.strokeStyle = 'rgba(255,0,0,0.35)';
+      ctx.strokeRect(0, 0, e.w, e.h);
+    });
+  };
+  img.src = e.src;
+})();
+
+(function() {
+  var e = {"type": "static", "src": "/sprites/avatar-bear.webp", "w": 317, "h": 317};
+  var img = new Image();
+  img.onload = function() {
+    document.querySelectorAll('.static-avatar-bear').forEach(function(cv) {
+      var ctx = cv.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      ctx.strokeStyle = 'rgba(255,0,0,0.35)';
+      ctx.strokeRect(0, 0, e.w, e.h);
+    });
+  };
+  img.src = e.src;
+})();
+
+(function() {
+  var e = {"type": "static", "src": "/sprites/avatar-analyst.webp", "w": 334, "h": 334};
+  var img = new Image();
+  img.onload = function() {
+    document.querySelectorAll('.static-avatar-analyst').forEach(function(cv) {
+      var ctx = cv.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      ctx.strokeStyle = 'rgba(255,0,0,0.35)';
+      ctx.strokeRect(0, 0, e.w, e.h);
+    });
+  };
+  img.src = e.src;
+})();
+
+(function() {
+  var e = {"type": "static", "src": "/sprites/avatar-ai.webp", "w": 336, "h": 336};
+  var img = new Image();
+  img.onload = function() {
+    document.querySelectorAll('.static-avatar-ai').forEach(function(cv) {
+      var ctx = cv.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      ctx.strokeStyle = 'rgba(255,0,0,0.35)';
+      ctx.strokeRect(0, 0, e.w, e.h);
+    });
+  };
+  img.src = e.src;
+})();
+
+(function() {
+  var e = {"type": "static", "src": "/sprites/icon-market.webp", "w": 330, "h": 330};
+  var img = new Image();
+  img.onload = function() {
+    document.querySelectorAll('.static-icon-market').forEach(function(cv) {
+      var ctx = cv.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      ctx.strokeStyle = 'rgba(255,0,0,0.35)';
+      ctx.strokeRect(0, 0, e.w, e.h);
+    });
+  };
+  img.src = e.src;
+})();
+
+(function() {
+  var e = {"type": "static", "src": "/sprites/icon-ai.webp", "w": 290, "h": 290};
+  var img = new Image();
+  img.onload = function() {
+    document.querySelectorAll('.static-icon-ai').forEach(function(cv) {
+      var ctx = cv.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      ctx.strokeStyle = 'rgba(255,0,0,0.35)';
+      ctx.strokeRect(0, 0, e.w, e.h);
+    });
+  };
+  img.src = e.src;
+})();
+
+(function() {
+  var e = {"type": "static", "src": "/sprites/icon-risk.webp", "w": 300, "h": 300};
+  var img = new Image();
+  img.onload = function() {
+    document.querySelectorAll('.static-icon-risk').forEach(function(cv) {
+      var ctx = cv.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      ctx.strokeStyle = 'rgba(255,0,0,0.35)';
+      ctx.strokeRect(0, 0, e.w, e.h);
+    });
+  };
+  img.src = e.src;
+})();
+
+(function() {
+  var e = {"type": "static", "src": "/sprites/icon-stress.webp", "w": 290, "h": 290};
+  var img = new Image();
+  img.onload = function() {
+    document.querySelectorAll('.static-icon-stress').forEach(function(cv) {
+      var ctx = cv.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      ctx.strokeStyle = 'rgba(255,0,0,0.35)';
+      ctx.strokeRect(0, 0, e.w, e.h);
+    });
+  };
+  img.src = e.src;
+})();
+
+(function() {
+  var e = {"type": "static", "src": "/sprites/icon-insurance.webp", "w": 285, "h": 285};
+  var img = new Image();
+  img.onload = function() {
+    document.querySelectorAll('.static-icon-insurance').forEach(function(cv) {
+      var ctx = cv.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      ctx.strokeStyle = 'rgba(255,0,0,0.35)';
+      ctx.strokeRect(0, 0, e.w, e.h);
+    });
+  };
+  img.src = e.src;
+})();
+
+(function() {
+  var e = {"type": "static", "src": "/sprites/icon-portfolio.webp", "w": 330, "h": 330};
+  var img = new Image();
+  img.onload = function() {
+    document.querySelectorAll('.static-icon-portfolio').forEach(function(cv) {
+      var ctx = cv.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      ctx.strokeStyle = 'rgba(255,0,0,0.35)';
+      ctx.strokeRect(0, 0, e.w, e.h);
+    });
+  };
+  img.src = e.src;
+})();
+</script>
+</body>
+</html>

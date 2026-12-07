@@ -4,7 +4,9 @@ import { extractError } from '../api/errors'
 import Card from '../components/ui/Card'
 import EmptyState from '../components/ui/EmptyState'
 import ErrorState from '../components/ui/ErrorState'
+import LevelBanner from '../components/ui/LevelBanner'
 import Skeleton from '../components/ui/Skeleton'
+import useAuth from '../context/useAuth'
 import { formatMoney, formatNumber, formatPct } from '../utils/format'
 import './stress.css'
 
@@ -59,6 +61,7 @@ function BankResult({ title, result }) {
 }
 
 export default function Stress() {
+  const { user } = useAuth()
   const [banks, setBanks] = useState([])
   const [scenarios, setScenarios] = useState([])
   const [banksState, setBanksState] = useState({ loading: true, error: '' })
@@ -127,6 +130,7 @@ export default function Stress() {
 
   return (
     <div className="stress-page">
+      <LevelBanner minNiveau="INTERMEDIAIRE" userNiveau={user?.niveau ?? 'DEBUTANT'} />
       <Card title="Scénario de stress" className="stress-scenario-card">
         {optionsLoading && <Skeleton lines={4} />}
         {banksState.error && <ErrorState message={banksState.error} onRetry={loadBanks} />}

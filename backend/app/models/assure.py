@@ -5,6 +5,7 @@ from sqlalchemy.orm import relationship
 
 from app.database import Base
 from app.models.enums import Sexe, SituationFamiliale
+from app.models.types import EncryptedInteger, EncryptedNumeric, EncryptedString
 
 
 class Assure(Base):
@@ -12,8 +13,8 @@ class Assure(Base):
 
     id = Column(Integer, primary_key=True, autoincrement=True)
     utilisateur_id = Column(ForeignKey("utilisateur.id"), nullable=False, index=True)
-    nom = Column(String(120), nullable=False)
-    age = Column(Integer, nullable=False)
+    nom = Column(EncryptedString, nullable=False) 
+    age = Column(EncryptedInteger, nullable=False)  
     sexe = Column(Enum(Sexe, name="sexe_enum"), nullable=False)
     profession_risque = Column(Boolean, nullable=False, default=False)
     situation_familiale = Column(
@@ -21,7 +22,7 @@ class Assure(Base):
         nullable=False,
         default=SituationFamiliale.CELIBATAIRE,
     )
-    revenu_annuel = Column(Numeric(12, 2), nullable=False)
+    revenu_annuel = Column(EncryptedNumeric, nullable=False)
     date_creation = Column(DateTime, server_default=func.now(), nullable=False)
 
     contrats = relationship("ContratAssurance", back_populates="assure")
