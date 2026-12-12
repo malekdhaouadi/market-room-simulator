@@ -4,15 +4,17 @@ import numpy as np
 import pandas as pd
 import shap
 from fastapi import HTTPException, status
-from sklearn.ensemble import RandomForestClassifier
+from sklearn.ensemble import HistGradientBoostingClassifier
+from sklearn.metrics import accuracy_score, roc_auc_score
+from sklearn.model_selection import TimeSeriesSplit
 from sqlalchemy.orm import Session
 
 from app.models import Actif, DonneeMarche, Explication, Prediction
 from app.schemas.ai import PredictionResponse, ShapFeature
 from app.services.market import _fetch_and_store, get_quote
 
-# ----- Cache en mémoire : {symbole: (model, accuracy, trained_at)} -----
-_MODEL_CACHE: dict[str, tuple[RandomForestClassifier, float, datetime]] = {}
+# ----- Cache en mémoire : {symbole: (model, métriques, trained_at)} -----
+_MODEL_CACHE: dict[str, tuple[HistGradientBoostingClassifier, dict, datetime]] = {}
 _MODEL_TTL = timedelta(hours=6)
 _MIN_TRAIN_ROWS = 60
 _MIN_PREDICT_ROWS = 30
@@ -28,7 +30,10 @@ FEATURES = [
     "volume_ratio",
 ]
 
-MODEL_NAME = "RandomForest(n=200,max_depth=6)"
+# Correction 4B : modèle choisi par banc d'essai (15 actifs, 5 ans, validation glissante
+# sur 5 périodes) parmi naïf, régression logistique, Random Forest et Gradient Boosting.
+MODEL_NAME = "GradientBoosting(max_depth=3, lr=0.05, n=200)"
+N_PERIODES_VALIDATION = 5
 
 
 # ----------------------------------------------------------------------
@@ -88,8 +93,10 @@ def _load_dataframe(db: Session, actif: Actif, min_rows: int = _MIN_TRAIN_ROWS) 
     df["vol_ma20"] = df["volume"].rolling(20).mean()
     df["volume_ratio"] = df["volume"] / df["vol_ma20"].replace(0, np.nan)
 
-    # Target : lendemain en hausse = 1
-    df["target"] = (df["close"].shift(-1) > df["close"]).astype(int)
+    # Target : lendemain en hausse = 1. Le dernier jour, dont le lendemain n'est pas
+    # encore connu, reçoit NaN et sort de l'entraînement (correction 4).
+    futur = df["close"].shift(-1)
+    df["target"] = np.where(futur.isna(), np.nan, (futur > df["close"]).astype(float))
 
     return df
 
@@ -97,7 +104,13 @@ def _load_dataframe(db: Session, actif: Actif, min_rows: int = _MIN_TRAIN_ROWS) 
 # ----------------------------------------------------------------------
 # Entraînement / cache
 # ----------------------------------------------------------------------
-def _train_model(db: Session, actif: Actif) -> tuple[RandomForestClassifier, float]:
+def _new_model() -> HistGradientBoostingClassifier:
+    return HistGradientBoostingClassifier(
+        max_depth=3, learning_rate=0.05, max_iter=200, random_state=42,
+    )
+
+
+def _train_model(db: Session, actif: Actif) -> tuple[HistGradientBoostingClassifier, dict]:
     df = _load_dataframe(db, actif, min_rows=_MIN_TRAIN_ROWS)
     if df is None:
         raise HTTPException(
@@ -116,54 +129,69 @@ def _train_model(db: Session, actif: Actif) -> tuple[RandomForestClassifier, flo
     X = train[FEATURES].astype(float)
     y = train["target"].astype(int)
 
-    model = RandomForestClassifier(
-        n_estimators=200,
-        max_depth=6,
-        min_samples_leaf=5,
-        random_state=42,
-        n_jobs=-1,
-    )
-    model.fit(X, y)
+    # Validation glissante (correction 4B) : 5 périodes successives, le modèle est
+    # toujours testé sur des jours postérieurs à ceux qu'il a vus.
+    acc, acc_naif, aucs = [], [], []
+    for tr, te in TimeSeriesSplit(n_splits=N_PERIODES_VALIDATION, gap=1).split(X):
+        if y.iloc[tr].nunique() < 2:
+            continue
+        m = _new_model().fit(X.iloc[tr], y.iloc[tr])
+        proba = m.predict_proba(X.iloc[te])[:, 1]
+        acc.append(accuracy_score(y.iloc[te], (proba >= 0.5).astype(int)))
+        majorite = int(y.iloc[tr].mean() >= 0.5)
+        acc_naif.append(float((y.iloc[te] == majorite).mean()))
+        if y.iloc[te].nunique() > 1:
+            aucs.append(roc_auc_score(y.iloc[te], proba))
 
-    accuracy = float(model.score(X, y))
-    return model, accuracy
+    model = _new_model().fit(X, y)
+    metrics = {
+        "accuracy_validation": float(np.mean(acc)) if acc else float("nan"),
+        "accuracy_naif": float(np.mean(acc_naif)) if acc_naif else float("nan"),
+        "auc_validation": float(np.mean(aucs)) if aucs else float("nan"),
+        "accuracy_train": float(model.score(X, y)),
+        "background": X.iloc[-200:],   # échantillon de référence pour SHAP
+    }
+    return model, metrics
 
 
 def _get_or_train_model(
     db: Session, actif: Actif, force_retrain: bool = False
-) -> tuple[RandomForestClassifier, float]:
+) -> tuple[HistGradientBoostingClassifier, dict]:
     now = datetime.now(timezone.utc)
     cached = _MODEL_CACHE.get(actif.symbole)
 
     if not force_retrain and cached:
-        model, accuracy, trained_at = cached
+        model, metrics, trained_at = cached
         if now - trained_at < _MODEL_TTL:
-            return model, accuracy
+            return model, metrics
 
-    model, accuracy = _train_model(db, actif)
-    _MODEL_CACHE[actif.symbole] = (model, accuracy, now)
-    return model, accuracy
+    model, metrics = _train_model(db, actif)
+    _MODEL_CACHE[actif.symbole] = (model, metrics, now)
+    return model, metrics
 
 
 # ----------------------------------------------------------------------
 # Prédiction + SHAP
 # ----------------------------------------------------------------------
-def _compute_shap(
-    model: RandomForestClassifier, X_row: pd.DataFrame
-) -> np.ndarray:
-    explainer = shap.TreeExplainer(model)
-    sv = explainer.shap_values(X_row)
-
-    # Normalise la sortie selon la version de SHAP :
-    # - liste [class0, class1] pour l'ancien format
-    # - array (n_samples, n_features) pour le nouveau format binaire
-    # - array (n_samples, n_features, n_classes) pour multiclasse
+def _shap_matrix(model, X: pd.DataFrame, background: pd.DataFrame) -> np.ndarray:
+    """Valeurs SHAP (n_échantillons, n_variables) pour la classe « hausse »."""
+    try:
+        sv = shap.TreeExplainer(model).shap_values(X)
+    except Exception:
+        # Repli si la version de SHAP ne lit pas ce type d'arbre : explication par
+        # perturbation sur la probabilité de hausse (plus lente, même interprétation).
+        explainer = shap.Explainer(lambda d: model.predict_proba(d)[:, 1], background)
+        sv = explainer(X).values
     if isinstance(sv, list):
         sv = sv[1]
     sv = np.asarray(sv)
     if sv.ndim == 3:
         sv = sv[:, :, 1]
-    return sv[0]  # (n_features,)
+    return sv
+
+
+def _compute_shap(model, X_row: pd.DataFrame, background: pd.DataFrame) -> np.ndarray:
+    return _shap_matrix(model, X_row, background)[0]  # (n_features,)
 
 
 def predict(
@@ -178,7 +206,7 @@ def predict(
             detail=f"Actif inconnu : {actif_symbole}",
         )
 
-    model, accuracy = _get_or_train_model(db, actif, force_retrain)
+    model, metrics = _get_or_train_model(db, actif, force_retrain)
 
     # Construire la ligne de features pour AUJOURD'HUI (dernière date dispo)
     df = _load_dataframe(db, actif, min_rows=_MIN_PREDICT_ROWS)
@@ -210,7 +238,7 @@ def predict(
         prix_actuel = float(df_pred["close"].iloc[-1])
 
     # SHAP
-    contribs = _compute_shap(model, X_last)
+    contribs = _compute_shap(model, X_last, metrics["background"])
     feature_values = X_last.iloc[0]
 
     # Top 5 par |contribution|
@@ -249,7 +277,10 @@ def predict(
         prix_actuel=round(prix_actuel, 4),
         modele=MODEL_NAME,
         date=prediction_row.date,
-        accuracy_train=round(accuracy, 4),
+        accuracy_train=round(metrics["accuracy_train"], 4),
+        accuracy_validation=_r4(metrics["accuracy_validation"]),
+        accuracy_naif=_r4(metrics["accuracy_naif"]),
+        auc_validation=_r4(metrics["auc_validation"]),
         explications=[
             ShapFeature(
                 variable=var,
@@ -260,10 +291,17 @@ def predict(
         ],
         avertissement=(
             "Prédiction pédagogique générée par un modèle de Machine Learning. "
-            "Ne constitue pas un conseil financier. "
-            f"Accuracy sur l'échantillon d'entraînement : {accuracy:.1%}."
+            "Ne constitue pas un conseil financier. Mesuré sur des périodes que le modèle "
+            f"n'avait pas vues, il a eu raison {metrics['accuracy_validation']:.1%} du temps, "
+            f"contre {metrics['accuracy_naif']:.1%} pour la référence naïve "
+            "(prédire toujours la tendance majoritaire) : la direction du lendemain reste "
+            "très difficile à prévoir."
         ),
     )
+
+
+def _r4(x: float) -> float | None:
+    return None if x != x else round(x, 4)  # NaN -> None
 
 
 def get_history(db: Session, actif_symbole: str, limit: int = 10) -> list[Prediction]:
@@ -305,7 +343,7 @@ def global_importance(
     if not actif:
         raise HTTPException(404, f"Actif inconnu : {actif_symbole}")
 
-    model, accuracy = _get_or_train_model(db, actif)
+    model, metrics = _get_or_train_model(db, actif)
 
     df = _load_dataframe(db, actif, min_rows=_MIN_PREDICT_ROWS)
     if df is None:
@@ -324,13 +362,7 @@ def global_importance(
     # Prend les N dernières lignes
     X_sample = df_clean[FEATURES].iloc[-n_samples:].astype(float)
 
-    explainer = shap.TreeExplainer(model)
-    sv = explainer.shap_values(X_sample)
-    if isinstance(sv, list):
-        sv = sv[1]
-    sv = np.asarray(sv)
-    if sv.ndim == 3:
-        sv = sv[:, :, 1]
+    sv = _shap_matrix(model, X_sample, metrics["background"])
 
     # Moyenne des |contributions| par feature
     mean_abs = np.abs(sv).mean(axis=0)
@@ -355,7 +387,8 @@ def global_importance(
         f"Sur les {n_samples} dernières observations de {actif.symbole}, "
         f"la variable la plus influente est « {top['variable']} » "
         f"({top['importance_pct']:.1f}% de l'importance totale). "
-        f"Accuracy sur l'échantillon d'entraînement : {accuracy:.1%}."
+        f"Exactitude en validation glissante : {metrics['accuracy_validation']:.1%} "
+        f"(référence naïve : {metrics['accuracy_naif']:.1%})."
     )
 
     return {

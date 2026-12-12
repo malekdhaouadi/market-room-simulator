@@ -93,15 +93,21 @@ def simuler(
         prime_commerciale=round(result["prime_commerciale"], 2),
         marge_estimee=round(result["marge_estimee"], 2),
         explications=[
-            ShapFeature(variable=v, contribution=round(c, 6), valeur=round(val, 4))
+            ShapFeature(variable=v, contribution=round(c, 6),
+                        valeur=round(val, 4) if isinstance(val, float) else val)
             for v, c, val in result["shap"]
         ],
-        avertissement=(
-            "Prime calculée par un modèle actuariel pédagogique "
-            "(fréquence × sévérité + chargement). "
-            "Ne remplace pas un tarif réglementaire."
-        ),
+        modele=result["modele"],
+        avertissement=result["avertissement"],
     )
+
+
+@router.get(
+    "/references",
+    summary="Modalités et valeurs par défaut du tarif auto (freMTPL2)",
+)
+def references(_: Utilisateur = Depends(get_current_user)):
+    return assurance_service.references()
 
 
 @router.get(

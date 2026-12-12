@@ -18,9 +18,9 @@ import { CloseChart, GlobalImportance, PredictionExplanation, PredictionHistory 
 import './ai.css'
 
 const AI_TIPS = [
-  'Random Forest combine de nombreux arbres de décision pour réduire le sur-apprentissage.',
+  'Le Gradient Boosting enchaîne de petits arbres de décision, chacun corrigeant les erreurs du précédent.',
   'SHAP mesure la contribution de chaque variable à la prédiction finale.',
-  'Un accuracy élevé en entraînement ne garantit pas les performances futures.',
+  'L’exactitude est mesurée en validation glissante, sur des jours que le modèle n’a jamais vus.',
   'La confiance proche de 50 % signale une indécision du modèle.',
   'Les données de marché sont bruitées : le modèle apprend des tendances statistiques.',
 ]
@@ -255,11 +255,15 @@ export default function AI() {
                     ? <PredictionExplanation features={predictionState.data.explications} />
                     : <EmptyState title="Aucune explication disponible" />}
                   <div className="ai-model-note">
-                    <span>Accuracy d’entraînement (non mesurée sur des données indépendantes)</span>
-                    <strong className="num">{formatPct(predictionState.data.accuracy_train * 100, 1, false)}</strong>
+                    <span>Exactitude en validation glissante (5 périodes jamais vues)</span>
+                    <strong className="num">{predictionState.data.accuracy_validation == null ? '—' : formatPct(predictionState.data.accuracy_validation * 100, 1, false)}</strong>
+                  </div>
+                  <div className="ai-model-note">
+                    <span>Référence naïve (toujours la tendance majoritaire)</span>
+                    <strong className="num">{predictionState.data.accuracy_naif == null ? '—' : formatPct(predictionState.data.accuracy_naif * 100, 1, false)}</strong>
                   </div>
                   <p className="ai-confidence-note">
-                    Une confiance proche de 50 % indique que le modèle n&apos;a pas de conviction forte. L&apos;accuracy élevée provient de l&apos;échantillon d&apos;entraînement et ne garantit pas la performance future.
+                    Une confiance proche de 50 % indique que le modèle n&apos;a pas de conviction forte. Le modèle n&apos;est utile que si son exactitude en validation dépasse la référence naïve.
                   </p>
                   {predictionState.data.avertissement && <p className="ai-warning">{predictionState.data.avertissement}</p>}
                 </>

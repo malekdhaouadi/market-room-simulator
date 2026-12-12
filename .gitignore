@@ -120,3 +120,12 @@ desktop.ini
 *.bak
 *.orig
 *.tmp
+
+# Kairo : données volumineuses ou téléchargeables (voir les scripts)
+backend/app/data/assurance/openml_cache/
+data_stress/eba/
+data_stress/tkbb/
+data_stress/banques_participatives/
+resultat_*.txt
+identifiants_test.txt
+_sauvegarde*/

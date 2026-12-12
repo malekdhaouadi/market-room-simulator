@@ -1,10 +1,12 @@
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
+from zoneinfo import ZoneInfo
 import numpy as np
 import pandas as pd
 import yfinance as yf
 from fastapi import HTTPException, status
 from sqlalchemy import func
 from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
 
 from app.models import Actif, DonneeMarche
@@ -54,6 +56,106 @@ DEFAULT_ASSETS: list[tuple[str, str, TypeActif]] = [
     # --- ETF ---
     ("EWQ",      "iShares MSCI France",           TypeActif.ACTION),
 ]
+
+# ----------------------------------------------------------------------
+# Devises (correction 1A) : le solde est en euros, certains actifs cotent en
+# dollars ou en livres. Les montants sont convertis au cours du jour.
+# Les indices et les paires de devises sont consultables mais non négociables.
+# ----------------------------------------------------------------------
+DEVISE_ACTIF: dict[str, str] = {
+    "AAPL": "USD", "MSFT": "USD", "TLT": "USD", "EWQ": "USD",
+    "GC=F": "USD", "BZ=F": "USD", "CL=F": "USD",
+    "^FTSE": "GBP",
+}
+PAIRE_EUR = {"USD": "EURUSD=X", "GBP": "EURGBP=X"}  # unités de devise pour 1 EUR
+TYPES_NON_NEGOCIABLES = {TypeActif.INDICE, TypeActif.DEVISE}
+
+
+def devise_de(symbole: str) -> str:
+    return DEVISE_ACTIF.get(symbole, "EUR")
+
+
+def taux_vers_eur(devise: str) -> float:
+    """Nombre d'unités de `devise` pour 1 EUR (1.0 pour l'euro). Montant EUR = montant / taux."""
+    if devise == "EUR":
+        return 1.0
+    taux, _ = get_quote(PAIRE_EUR[devise])
+    return float(taux)
+
+
+def fx_history(db: Session, devise: str, period: str) -> dict:
+    """Historique {date: taux} de la paire EUR/devise ; {} si euro ou indisponible."""
+    if devise == "EUR":
+        return {}
+    try:
+        candles = get_history(db, PAIRE_EUR[devise], period)
+    except HTTPException:
+        return {}
+    out = {}
+    for c in candles:
+        if c.cloture is None:
+            continue
+        d = c.date.date() if isinstance(c.date, datetime) else c.date
+        out[d] = float(c.cloture)
+    return out
+
+
+def est_negociable(actif: Actif) -> bool:
+    return actif.type not in TYPES_NON_NEGOCIABLES
+
+
+# ----------------------------------------------------------------------
+# Horaires de cotation (point mineur C) : hors séance, un ordre au marché est
+# mis en attente et exécuté à la réouverture. Jours fériés non gérés.
+# ----------------------------------------------------------------------
+_NY = ZoneInfo("America/New_York")
+SEANCES = {
+    "EURONEXT": (ZoneInfo("Europe/Paris"), time(9, 0), time(17, 30)),
+    "NYSE": (_NY, time(9, 30), time(16, 0)),
+}
+
+
+def place_de_cotation(symbole: str) -> str:
+    if symbole.endswith((".PA", ".AS")):
+        return "EURONEXT"
+    if symbole.endswith("=F"):
+        return "CME"          # contrats à terme : quasi 24 h / 24 en semaine
+    return "NYSE"
+
+
+def marche_ouvert(symbole: str, maintenant: datetime | None = None) -> bool:
+    now = maintenant or datetime.now(timezone.utc)
+    place = place_de_cotation(symbole)
+    if place == "CME":
+        et = now.astimezone(_NY)
+        jour, t = et.weekday(), et.time()
+        if jour == 5:                       # samedi
+            return False
+        if jour == 6:                       # dimanche : ouverture à 18 h (New York)
+            return t >= time(18, 0)
+        if jour == 4 and t >= time(17, 0):  # vendredi : clôture à 17 h
+            return False
+        return not (time(17, 0) <= t < time(18, 0))   # pause quotidienne
+    tz, ouverture, cloture = SEANCES[place]
+    local = now.astimezone(tz)
+    return local.weekday() < 5 and ouverture <= local.time() < cloture
+
+
+# Référence à la vraie fonction (les tests remplacent marche_ouvert pour rester indépendants de l'heure)
+_marche_ouvert_reel = marche_ouvert
+
+HORAIRES_TEXTE = {
+    "EURONEXT": "Euronext : du lundi au vendredi, 9 h - 17 h 30 (heure de Paris)",
+    "NYSE": "New York : du lundi au vendredi, 15 h 30 - 22 h (heure de Paris)",
+    "CME": "Contrats à terme : du dimanche soir au vendredi soir, pause quotidienne d'une heure",
+}
+
+
+# Rafraîchissement de l'historique (correction 2) : au plus une mise à jour
+# par symbole toutes les 15 minutes.
+_REFRESH_TTL = timedelta(minutes=15)
+_last_refresh: dict[str, datetime] = {}
+
 
 _PERIODS = {
     "1d": timedelta(days=1),
@@ -167,6 +269,8 @@ def get_history(db: Session, symbole: str, period: str = "1mo") -> list[DonneeMa
 
     if need_fetch:
         _fetch_and_store(db, actif, period)
+    else:
+        _refresh_recent(db, actif)
 
     rows = (
         db.query(DonneeMarche)
@@ -180,6 +284,33 @@ def get_history(db: Session, symbole: str, period: str = "1mo") -> list[DonneeMa
             detail=f"Aucune donnée de marché disponible pour {symbole}",
         )
     return rows
+
+
+def _refresh_recent(db: Session, actif: Actif) -> None:
+    """Ajoute les jours manquants depuis le dernier cours enregistré (correction 2)."""
+    now = datetime.now(timezone.utc)
+    last = _last_refresh.get(actif.symbole)
+    if last and now - last < _REFRESH_TTL:
+        return
+    newest = (
+        db.query(func.max(DonneeMarche.date))
+        .filter(DonneeMarche.actif_id == actif.id)
+        .scalar()
+    )
+    if newest is None:
+        return
+    ecart = now - newest.replace(tzinfo=timezone.utc)
+    if ecart < timedelta(hours=20):
+        return
+    period = next(
+        (name for name, duree in _PERIODS.items() if duree >= ecart + timedelta(days=1)),
+        "max",
+    )
+    _last_refresh[actif.symbole] = now
+    try:
+        _fetch_and_store(db, actif, period)
+    except HTTPException:
+        pass  # on garde l'historique existant si Yahoo ne répond pas
 
 
 def _fetch_and_store(db: Session, actif: Actif, period: str) -> None:
@@ -209,10 +340,19 @@ def _fetch_and_store(db: Session, actif: Actif, period: str) -> None:
     if not rows:
         return
 
-    stmt = (
-        pg_insert(DonneeMarche)
-        .values(rows)
-        .on_conflict_do_nothing(index_elements=["actif_id", "date"])
+    # Les jours déjà enregistrés sont mis à jour (la bougie du jour évolue
+    # pendant la séance) au lieu d'être ignorés (correction 2).
+    insert = pg_insert if db.get_bind().dialect.name == "postgresql" else sqlite_insert
+    stmt = insert(DonneeMarche).values(rows)
+    stmt = stmt.on_conflict_do_update(
+        index_elements=["actif_id", "date"],
+        set_={
+            "ouverture": stmt.excluded.ouverture,
+            "haut": stmt.excluded.haut,
+            "bas": stmt.excluded.bas,
+            "cloture": stmt.excluded.cloture,
+            "volume": stmt.excluded.volume,
+        },
     )
     db.execute(stmt)
     db.commit()

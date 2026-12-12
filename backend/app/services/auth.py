@@ -5,9 +5,9 @@ from app.core.security import create_access_token, hash_password, verify_passwor
 from app.models import JournalAudit, Portefeuille, Utilisateur
 from app.models.enums import Role
 from app.schemas.auth import RegisterRequest
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
-CAPITAL_INITIAL = 5_000 
+CAPITAL_INITIAL = 5_000  # module formation : capital débloqué ensuite par paliers
 
 
 def register(db: Session, payload: RegisterRequest) -> Utilisateur:
@@ -41,37 +41,11 @@ def register(db: Session, payload: RegisterRequest) -> Utilisateur:
 
 
 def authenticate(db: Session, email: str, password: str) -> str:
-    from app.services import login_lockout
-
-    # 1. Vérification lockout AVANT tout
-    locked, minutes = login_lockout.is_locked(email)
-    if locked:
-        db.add(JournalAudit(
-            utilisateur_id=None,
-            action="LOGIN_LOCKED",
-            details=f"email={email} (encore {minutes} min)",
-        ))
-        db.commit()
-        raise HTTPException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail=f"Compte temporairement bloqué. Réessayez dans {minutes} min.",
-        )
-
     user = db.query(Utilisateur).filter(Utilisateur.email == email).first()
 
     if not user or not verify_password(password, user.mot_de_passe_hash):
-        just_locked, remaining = login_lockout.register_failure(email)
-        db.add(JournalAudit(
-            utilisateur_id=None,
-            action="LOGIN_FAILED",
-            details=f"email={email}" + (" — COMPTE BLOQUÉ" if just_locked else ""),
-        ))
+        db.add(JournalAudit(utilisateur_id=None, action="LOGIN_FAILED", details=f"email={email}"))
         db.commit()
-        if just_locked:
-            raise HTTPException(
-                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                detail=f"Trop de tentatives. Compte bloqué {login_lockout.LOCKOUT_MINUTES} min.",
-            )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Identifiants incorrects",
@@ -79,16 +53,10 @@ def authenticate(db: Session, email: str, password: str) -> str:
         )
 
     if not user.actif:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Compte désactivé",
-        )
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Compte désactivé")
 
-    login_lockout.reset(email)
-        # Série de connexion (streak)
-    from datetime import timedelta
+    # Série de connexion (module formation)
     today = datetime.now(timezone.utc).date()
-    yesterday = today - timedelta(days=1)
     last = (
         user.dernier_login.date()
         if isinstance(user.dernier_login, datetime)
@@ -98,7 +66,7 @@ def authenticate(db: Session, email: str, password: str) -> str:
         user.serie_actuelle = 1
     elif last == today:
         pass  # déjà connecté aujourd'hui
-    elif last == yesterday:
+    elif last == today - timedelta(days=1):
         user.serie_actuelle = (user.serie_actuelle or 0) + 1
     else:
         user.serie_actuelle = 1

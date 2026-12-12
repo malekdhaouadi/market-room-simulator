@@ -75,13 +75,26 @@ def _current_price(symbole: str, fallback: float) -> tuple[float, str]:
         return fallback, "prix_moyen"
 
 
+def _taux_eur(symbole: str) -> tuple[float, bool]:
+    """(unités de devise pour 1 EUR, disponible). Correction 1A."""
+    devise = market_service.devise_de(symbole)
+    try:
+        return float(market_service.taux_vers_eur(devise)), True
+    except HTTPException:
+        return 1.0, devise == "EUR"
+
+
 def _build_position_response(pos: Position) -> PositionResponse:
     qty = float(pos.quantite)
-    avg = float(pos.prix_moyen)
+    avg = float(pos.prix_moyen)               # devise de cotation
     price, source = _current_price(pos.actif.symbole, avg)
+    taux, taux_ok = _taux_eur(pos.actif.symbole)
+    if not taux_ok:
+        source = "taux_de_change_indisponible"
 
-    valeur = qty * price
-    plus_value = (price - avg) * qty
+    # Prix affichés dans la devise de cotation, montants convertis en euros
+    valeur = qty * price / taux
+    plus_value = (price - avg) * qty / taux
     plus_value_pct = ((price - avg) / avg * 100) if avg > 0 else 0.0
 
     return PositionResponse(
@@ -102,6 +115,18 @@ def _build_position_response(pos: Position) -> PositionResponse:
         date_fermeture=pos.date_fermeture,
         prix_source=source,
     )
+
+
+def _fx_du_jour(fx: dict | None, day: date) -> Decimal:
+    """Taux EUR/devise du jour (dernier connu à cette date), 1 pour l'euro."""
+    if not fx:
+        return Decimal("1")
+    taux = None
+    for d, t in fx["hist"]:
+        if d > day:
+            break
+        taux = t
+    return Decimal(str(taux if taux is not None else fx["live"]))
 
 
 # =====================================================================
@@ -214,8 +239,14 @@ def get_portfolio_history(
 
     prices_by_symbol: dict[str, list[tuple[date, Decimal]]] = {}
     market_dates: set[date] = set()
-
+    fx_by_symbol: dict[str, dict] = {}
     for symbol in symbols:
+        devise = market_service.devise_de(symbol)
+        if devise != "EUR":
+            fx_by_symbol[symbol] = {
+                "hist": sorted(market_service.fx_history(db, devise, fetch_period).items()),
+                "live": _taux_eur(symbol)[0],
+            }
         candles = market_service.get_history(db, symbol, fetch_period)
         prices: list[tuple[date, Decimal]] = []
         for candle in candles:
@@ -254,12 +285,13 @@ def get_portfolio_history(
             qty = Decimal(str(tx.quantite))
             price = Decimal(str(tx.prix_execution))
             fees = Decimal(str(tx.frais or 0))
+            taux_tx = Decimal(str(tx.taux_change or 1))
             if order.sens == SensOrdre.ACHAT:
                 quantities[symbol] += qty
-                cash -= price * qty + fees
+                cash -= price * qty / taux_tx + fees
             else:
                 quantities[symbol] -= qty
-                cash += price * qty - fees
+                cash += price * qty / taux_tx - fees
             transaction_index += 1
 
         # Applique les apports survenus jusqu'à ce jour (FIX #3)
@@ -287,7 +319,10 @@ def get_portfolio_history(
             continue
 
         value_positions = sum(
-            (quantities[s] * last_prices[s] for s in active_symbols),
+            (
+                quantities[s] * last_prices[s] / _fx_du_jour(fx_by_symbol.get(s), day)
+                for s in active_symbols
+            ),
             Decimal("0"),
         )
         capital_base_at_day = capital_initial_dec + cumulative_apports

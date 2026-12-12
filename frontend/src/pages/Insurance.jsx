@@ -12,28 +12,33 @@ import './insurance.css'
 
 const initialProfile = {
   age: '',
-  sexe: '',
-  profession_risque: false,
-  situation_familiale: '',
-  revenu_annuel: '',
   type_assurance: '',
   duree_mois: 12,
   franchise: 0,
+  // Auto (freMTPL2) : vide = valeur médiane du portefeuille
+  bonus_malus: '',
+  puissance_vehicule: '',
+  age_vehicule: '',
+  carburant: '',
+  zone: '',
+  region: '',
+  // Habitation (France Assureurs)
+  type_logement: '',
+  // Vie (temporaire décès)
+  capital_deces: '',
 }
 
-const shapLabels = {
-  age: 'Âge',
-  sexe_m: 'Sexe masculin',
-  profession_risque: 'Profession à risque',
-  marie: 'Situation matrimoniale',
-  revenu_annuel: 'Revenu annuel',
-  type_auto: 'Assurance auto',
-  type_habitation: 'Assurance habitation',
-  type_vie: 'Assurance vie',
-  type_sante: 'Assurance santé',
-  duree_mois: 'Durée du contrat',
-  franchise: 'Franchise',
+// Codes région de freMTPL2 (anciennes régions françaises)
+const regions = {
+  R11: 'Île-de-France', R21: 'Champagne-Ardenne', R22: 'Picardie', R23: 'Haute-Normandie',
+  R24: 'Centre', R25: 'Basse-Normandie', R26: 'Bourgogne', R31: 'Nord-Pas-de-Calais',
+  R41: 'Lorraine', R42: 'Alsace', R43: 'Franche-Comté', R52: 'Pays de la Loire',
+  R53: 'Bretagne', R54: 'Poitou-Charentes', R72: 'Aquitaine', R73: 'Midi-Pyrénées',
+  R74: 'Limousin', R82: 'Rhône-Alpes', R83: 'Auvergne', R91: 'Languedoc-Roussillon',
+  R93: "Provence-Alpes-Côte d'Azur", R94: 'Corse',
 }
+
+const numericFields = ['age', 'duree_mois', 'franchise', 'bonus_malus', 'puissance_vehicule', 'age_vehicule', 'capital_deces']
 
 function ShapBars({ features }) {
   const sorted = [...features].sort((a, b) => Math.abs(b.contribution) - Math.abs(a.contribution))
@@ -43,8 +48,8 @@ function ShapBars({ features }) {
       {sorted.map((feature) => (
         <div className="insurance-shap-row" key={feature.variable}>
           <div className="insurance-shap-label">
-            <span>{shapLabels[feature.variable] || feature.variable}</span>
-            <span className="num">{formatNumber(feature.valeur, 2)}</span>
+            <span>{feature.variable}</span>
+            <span className="num">{typeof feature.valeur === 'number' ? formatNumber(feature.valeur, 0) : (regions[feature.valeur] || feature.valeur)}</span>
           </div>
           <div className="insurance-shap-track" aria-hidden="true">
             <span
@@ -99,13 +104,12 @@ export default function Insurance() {
 
   function submitSimulation(event) {
     event.preventDefault()
-    const payload = {
-      ...profile,
-      age: Number(profile.age),
-      revenu_annuel: Number(profile.revenu_annuel),
-      duree_mois: Number(profile.duree_mois),
-      franchise: Number(profile.franchise),
-    }
+    // Champs vides non envoyés : le serveur applique la valeur médiane (auto)
+    const payload = Object.fromEntries(
+      Object.entries(profile)
+        .filter(([, value]) => value !== '')
+        .map(([key, value]) => [key, numericFields.includes(key) ? Number(value) : value]),
+    )
     void runSimulation(payload)
   }
 
@@ -115,47 +119,86 @@ export default function Insurance() {
       <div className="insurance-main-grid">
         <Card title="Profil de simulation" className="insurance-profile-card">
           <form className="insurance-form" onSubmit={submitSimulation}>
-            <label>Âge
-              <input name="age" type="number" min="18" max="100" required value={profile.age} onChange={handleChange} />
-            </label>
-            <label>Sexe
-              <select name="sexe" required value={profile.sexe} onChange={handleChange}>
-                <option value="" disabled>Choisir</option>
-                <option value="M">Homme</option>
-                <option value="F">Femme</option>
-              </select>
-            </label>
-            <label>Situation familiale
-              <select name="situation_familiale" required value={profile.situation_familiale} onChange={handleChange}>
-                <option value="" disabled>Choisir</option>
-                <option value="CELIBATAIRE">Célibataire</option>
-                <option value="MARIE">Marié(e)</option>
-                <option value="DIVORCE">Divorcé(e)</option>
-                <option value="VEUF">Veuf / veuve</option>
-              </select>
-            </label>
-            <label>Revenu annuel (€)
-              <input name="revenu_annuel" type="number" min="0" step="100" required value={profile.revenu_annuel} onChange={handleChange} />
-            </label>
             <label>Type d’assurance
               <select name="type_assurance" required value={profile.type_assurance} onChange={handleChange}>
                 <option value="" disabled>Choisir</option>
-                <option value="AUTO">Auto</option>
+                <option value="AUTO">Auto (responsabilité civile)</option>
                 <option value="HABITATION">Habitation</option>
-                <option value="VIE">Vie</option>
-                <option value="SANTE">Santé</option>
+                <option value="VIE">Vie (temporaire décès)</option>
               </select>
             </label>
-            <label>Durée (mois)
-              <input name="duree_mois" type="number" min="1" max="120" required value={profile.duree_mois} onChange={handleChange} />
+            <label>{profile.type_assurance === 'AUTO' ? 'Âge du conducteur' : 'Âge'}
+              <input name="age" type="number" min="18" max="100" required value={profile.age} onChange={handleChange} />
             </label>
-            <label>Franchise (€)
-              <input name="franchise" type="number" min="0" max="10000" step="50" required value={profile.franchise} onChange={handleChange} />
-            </label>
-            <label className="insurance-risk-toggle">
-              <input name="profession_risque" type="checkbox" checked={profile.profession_risque} onChange={handleChange} />
-              Profession à risque
-            </label>
+
+            {profile.type_assurance === 'AUTO' && (
+              <>
+                <label>Bonus-malus (50 = bonus max, 100 = neutre)
+                  <input name="bonus_malus" type="number" min="50" max="150" placeholder="50" value={profile.bonus_malus} onChange={handleChange} />
+                </label>
+                <label>Puissance fiscale du véhicule
+                  <input name="puissance_vehicule" type="number" min="4" max="12" placeholder="6" value={profile.puissance_vehicule} onChange={handleChange} />
+                </label>
+                <label>Âge du véhicule (années)
+                  <input name="age_vehicule" type="number" min="0" max="20" placeholder="6" value={profile.age_vehicule} onChange={handleChange} />
+                </label>
+                <label>Carburant
+                  <select name="carburant" value={profile.carburant} onChange={handleChange}>
+                    <option value="">Essence (par défaut)</option>
+                    <option value="Regular">Essence</option>
+                    <option value="Diesel">Diesel</option>
+                  </select>
+                </label>
+                <label>Zone d’habitation
+                  <select name="zone" value={profile.zone} onChange={handleChange}>
+                    <option value="">C (par défaut)</option>
+                    <option value="A">A : rural</option>
+                    <option value="B">B</option>
+                    <option value="C">C</option>
+                    <option value="D">D</option>
+                    <option value="E">E</option>
+                    <option value="F">F : très urbain</option>
+                  </select>
+                </label>
+                <label>Région
+                  <select name="region" value={profile.region} onChange={handleChange}>
+                    <option value="">Centre (par défaut)</option>
+                    {Object.entries(regions).map(([code, nom]) => <option key={code} value={code}>{nom}</option>)}
+                  </select>
+                </label>
+              </>
+            )}
+
+            {profile.type_assurance === 'HABITATION' && (
+              <label>Type de logement
+                <select name="type_logement" value={profile.type_logement} onChange={handleChange}>
+                  <option value="">Non précisé (moyenne du marché)</option>
+                  <option value="MAISON">Maison individuelle</option>
+                  <option value="APPARTEMENT">Appartement</option>
+                </select>
+              </label>
+            )}
+
+            {profile.type_assurance === 'VIE' && (
+              <>
+                <label>Capital décès (€)
+                  <input name="capital_deces" type="number" min="1000" max="5000000" step="1000" required value={profile.capital_deces} onChange={handleChange} />
+                </label>
+                <label>Durée de la couverture (mois)
+                  <input name="duree_mois" type="number" min="1" max="120" required value={profile.duree_mois} onChange={handleChange} />
+                </label>
+              </>
+            )}
+
+            {profile.type_assurance !== 'VIE' && (
+              <label>Franchise (€)
+                <input name="franchise" type="number" min="0" max="10000" step="50" required value={profile.franchise} onChange={handleChange} />
+              </label>
+            )}
+            <p className="insurance-formula">
+              Le sexe, la situation familiale et le revenu n’entrent pas dans le tarif :
+              le sexe est interdit en tarification dans l’UE depuis le 21/12/2012.
+            </p>
             <button className="btn btn-primary" type="submit" disabled={calculation.loading}>
               {calculation.loading ? 'Calcul…' : 'Calculer la prime'}
             </button>
@@ -178,9 +221,10 @@ export default function Insurance() {
                 <div><span>Prime pure</span><strong className="num">{formatMoney(calculation.data.prime_pure)}</strong></div>
                 <div><span>Frais de gestion (15 %)</span><strong className="num">{formatMoney(calculation.data.prime_commerciale * 0.15)}</strong></div>
                 <div><span>Marge de sécurité (10 %)</span><strong className="num">{formatMoney(calculation.data.marge_estimee)}</strong></div>
-                <div><span>Probabilité de sinistre</span><strong className="num">{formatPct(calculation.data.probabilite_sinistre * 100, 2, false)}</strong></div>
-                <div><span>Sévérité estimée</span><strong className="num">{formatMoney(calculation.data.severite_estimee)}</strong></div>
+                <div><span>{calculation.data.type_assurance === 'VIE' ? 'Probabilité de décès pendant le contrat' : 'Probabilité d’au moins un sinistre dans l’année'}</span><strong className="num">{formatPct(calculation.data.probabilite_sinistre * 100, 2, false)}</strong></div>
+                <div><span>{calculation.data.type_assurance === 'VIE' ? 'Capital versé au décès' : 'Coût moyen d’un sinistre'}</span><strong className="num">{formatMoney(calculation.data.severite_estimee)}</strong></div>
               </div>
+              {calculation.data.modele && <p className="insurance-formula">Modèle : {calculation.data.modele}</p>}
               {rankedFeatures.length > 0 && (
                 <section className="insurance-explanations">
                   <h3>Facteurs explicatifs (SHAP)</h3>

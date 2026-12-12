@@ -8,10 +8,23 @@ from sqlalchemy.orm import Session, joinedload
 from app.models import Actif, JournalAudit, Ordre, Portefeuille, Position, TransactionOrdre, Utilisateur
 from app.models.enums import SensOrdre, StatutOrdre, TypeOrdre
 from app.schemas.order import OrderCreate
+from app.services import market as market_service
 from app.services.market import get_quote
 
 FRAIS_PCT = Decimal("0.001")  # 0.1 %
 RISK_THRESHOLD_PCT = Decimal("20")  # alerte si transaction > 20 % du solde
+
+
+def _taux(symbole: str) -> Decimal:
+    """Unités de la devise de cotation pour 1 EUR (correction 1A)."""
+    devise = market_service.devise_de(symbole)
+    try:
+        return Decimal(str(market_service.taux_vers_eur(devise)))
+    except HTTPException as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"Taux de change EUR/{devise} indisponible : ordre impossible",
+        ) from exc
 
 
 def _get_portefeuille(db: Session, user: Utilisateur) -> Portefeuille:
@@ -63,18 +76,47 @@ def pass_order(
             detail=f"Actif inconnu : {payload.symbole}",
         )
 
-    try:
-        price_float, _ = get_quote(payload.symbole)
-        price = Decimal(str(price_float))
-    except HTTPException:
-        raise
+    if not market_service.est_negociable(actif):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"{actif.nom} est consultable mais non négociable "
+                   "(les indices et les paires de devises ne s'achètent pas directement)",
+        )
+
+    price_float, _ = get_quote(payload.symbole)
+    price = Decimal(str(price_float))          # prix dans la devise de cotation
+    taux = _taux(payload.symbole)              # 1 EUR = taux unités de devise
 
     quantite = Decimal(str(payload.quantite))
-    montant = quantite * price
+    montant = quantite * price / taux          # montant en euros
     frais = montant * FRAIS_PCT
     solde = Decimal(str(portfolio.solde))
 
     risk_warning = _risk_warning(montant + frais, solde)
+
+    # ----- Ordre au marché hors séance : en attente jusqu'à la réouverture -----
+    if payload.type == "MARCHE" and not market_service.marche_ouvert(payload.symbole):
+        ordre = Ordre(
+            portefeuille_id=portfolio.id,
+            actif_id=actif.id,
+            sens=SensOrdre(payload.sens),
+            type=TypeOrdre.MARCHE,
+            quantite=quantite,
+            statut=StatutOrdre.EN_ATTENTE,
+        )
+        db.add(ordre)
+        db.add(JournalAudit(
+            utilisateur_id=user.id,
+            action="ORDER_QUEUED_MARKET_CLOSED",
+            details=f"{payload.sens} {payload.symbole} x{quantite} : marché fermé, en attente",
+        ))
+        db.commit()
+        db.refresh(ordre)
+        horaires = market_service.HORAIRES_TEXTE[market_service.place_de_cotation(payload.symbole)]
+        return ordre, (
+            f"Marché fermé ({horaires}). Ordre enregistré en attente : il sera exécuté au cours "
+            "de la réouverture lors de la prochaine vérification des ordres en attente."
+        )
 
     # ----- Ordre au marché -----
     if payload.type == "MARCHE":
@@ -133,6 +175,7 @@ def pass_order(
                 prix_execution=price,
                 quantite=quantite,
                 frais=frais,
+                taux_change=taux,
             ))
 
             portfolio.solde = solde - total_cost
@@ -142,7 +185,7 @@ def pass_order(
                 old_qty = Decimal(str(position.quantite))
                 old_avg = Decimal(str(position.prix_moyen))
                 new_qty = old_qty + quantite
-                new_avg = (old_qty * old_avg + montant) / new_qty
+                new_avg = (old_qty * old_avg + quantite * price) / new_qty  # devise de cotation
                 position.quantite = new_qty
                 position.prix_moyen = new_avg
             else:
@@ -194,6 +237,7 @@ def pass_order(
                 prix_execution=price,
                 quantite=quantite,
                 frais=frais,
+                taux_change=taux,
             ))
 
             portfolio.solde = solde + montant - frais
@@ -301,7 +345,6 @@ def check_pending_orders(db: Session, user: Utilisateur) -> dict:
         .filter(
             Ordre.portefeuille_id == portfolio.id,
             Ordre.statut == StatutOrdre.EN_ATTENTE,
-            Ordre.type == TypeOrdre.LIMITE,
         )
         .all()
     )
@@ -311,6 +354,10 @@ def check_pending_orders(db: Session, user: Utilisateur) -> dict:
     still_pending = 0
 
     for ordre in pending:
+        # Rien ne s'exécute marché fermé (ordres limite comme ordres au marché en attente)
+        if not market_service.marche_ouvert(ordre.actif.symbole):
+            still_pending += 1
+            continue
         try:
             price_now, _ = get_quote(ordre.actif.symbole)
         except HTTPException:
@@ -318,16 +365,24 @@ def check_pending_orders(db: Session, user: Utilisateur) -> dict:
             continue
 
         price_d = Decimal(str(price_now))
-        limit = Decimal(str(ordre.prix_limite))
         qty = Decimal(str(ordre.quantite))
-        montant = qty * price_d
+        try:
+            taux = _taux(ordre.actif.symbole)
+        except HTTPException:
+            still_pending += 1
+            continue
+        montant = qty * price_d / taux
         frais = montant * FRAIS_PCT
 
         should_execute = False
-        if ordre.sens == SensOrdre.ACHAT and price_d <= limit:
-            should_execute = True
-        elif ordre.sens == SensOrdre.VENTE and price_d >= limit:
-            should_execute = True
+        if ordre.type == TypeOrdre.MARCHE:
+            should_execute = True       # ordre au marché en attente : exécuté à la réouverture
+        else:
+            limit = Decimal(str(ordre.prix_limite))
+            if ordre.sens == SensOrdre.ACHAT and price_d <= limit:
+                should_execute = True
+            elif ordre.sens == SensOrdre.VENTE and price_d >= limit:
+                should_execute = True
 
         if not should_execute:
             still_pending += 1
@@ -353,6 +408,7 @@ def check_pending_orders(db: Session, user: Utilisateur) -> dict:
                 prix_execution=price_d,
                 quantite=qty,
                 frais=frais,
+                taux_change=taux,
             ))
             portfolio.solde = solde - total
 
@@ -361,7 +417,7 @@ def check_pending_orders(db: Session, user: Utilisateur) -> dict:
                 old_qty = Decimal(str(position.quantite))
                 old_avg = Decimal(str(position.prix_moyen))
                 new_qty = old_qty + qty
-                new_avg = (old_qty * old_avg + montant) / new_qty
+                new_avg = (old_qty * old_avg + quantite * price) / new_qty  # devise de cotation
                 position.quantite = new_qty
                 position.prix_moyen = new_avg
             else:
@@ -386,6 +442,7 @@ def check_pending_orders(db: Session, user: Utilisateur) -> dict:
                 prix_execution=price_d,
                 quantite=qty,
                 frais=frais,
+                taux_change=taux,
             ))
             portfolio.solde = solde + montant - frais
 
@@ -452,7 +509,11 @@ def check_protections(db: Session, user: Utilisateur) -> dict:
             continue
 
         qty = Decimal(str(position.quantite))
-        montant = qty * price_d
+        try:
+            taux = _taux(position.actif.symbole)
+        except HTTPException:
+            continue
+        montant = qty * price_d / taux
         frais = montant * FRAIS_PCT
         solde = Decimal(str(portfolio.solde))
 
@@ -472,6 +533,7 @@ def check_protections(db: Session, user: Utilisateur) -> dict:
             prix_execution=price_d,
             quantite=qty,
             frais=frais,
+            taux_change=taux,
         ))
 
         portfolio.solde = solde + montant - frais

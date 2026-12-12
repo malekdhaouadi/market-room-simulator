@@ -18,6 +18,10 @@ class PredictionResponse(BaseModel):
     modele: str
     date: datetime
     accuracy_train: float
+    # Correction 4B : performance mesurée en validation glissante (5 périodes)
+    accuracy_validation: float | None = None
+    accuracy_naif: float | None = None
+    auc_validation: float | None = None
     explications: list[ShapFeature]
     avertissement: str | None = None
 

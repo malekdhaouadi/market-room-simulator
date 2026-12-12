@@ -7,10 +7,38 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.models import DonneeMarche, Portefeuille, Position, Utilisateur
 from app.schemas.risk import PortfolioRisk, PositionRisk
+from app.services import market as market_service
 from app.services.market import _fetch_and_store, get_quote
 
 TRADING_DAYS = 252
-RISK_FREE_RATE = 0.03  # 3 % annuel, paramètre pédagogique
+# Taux sans risque (point mineur C) : taux de la facilité de dépôt de la BCE,
+# lu une fois par jour sur l'API officielle (série FM.D.U2.EUR.4F.KR.DFR.LEV).
+# Repli si l'API ne répond pas : 2,50 % (taux en vigueur depuis le 16/09/2026).
+TAUX_SANS_RISQUE_REPLI = 0.025
+BCE_DFR_URL = (
+    "https://data-api.ecb.europa.eu/service/data/FM/D.U2.EUR.4F.KR.DFR.LEV"
+    "?lastNObservations=1&format=csvdata"
+)
+_taux_cache: tuple[float, datetime] | None = None
+
+
+def taux_sans_risque() -> float:
+    global _taux_cache
+    now = datetime.now(timezone.utc)
+    if _taux_cache and now - _taux_cache[1] < timedelta(hours=24):
+        return _taux_cache[0]
+    taux = TAUX_SANS_RISQUE_REPLI
+    try:
+        import csv
+        import io
+        import urllib.request
+        with urllib.request.urlopen(BCE_DFR_URL, timeout=5) as r:
+            lignes = list(csv.DictReader(io.StringIO(r.read().decode("utf-8"))))
+        taux = float(lignes[-1]["OBS_VALUE"]) / 100
+    except Exception:
+        pass
+    _taux_cache = (taux, now)
+    return taux
 DEFAULT_LOOKBACK = 60
 
 
@@ -128,18 +156,34 @@ def compute_risk(
     prices_hist: dict[int, pd.Series] = {}
     position_metas: list[tuple[Position, float, float]] = []  # (pos, price, value)
 
+    quantities: dict[int, float] = {}
     for pos in positions:
         try:
             price, _ = get_quote(pos.actif.symbole)
         except HTTPException:
             price = float(pos.prix_moyen)
+        # Correction 1A : tout est ramené en euros (solde en euros)
+        devise = market_service.devise_de(pos.actif.symbole)
+        try:
+            taux_now = float(market_service.taux_vers_eur(devise))
+        except HTTPException:
+            taux_now = 1.0
         qty = float(pos.quantite)
-        value = qty * price
+        value = qty * price / taux_now
         values[pos.id] = value
+        quantities[pos.id] = qty
         position_metas.append((pos, price, value))
-        prices_hist[pos.id] = _load_closes(
-            db, pos.actif_id, pos.actif.symbole, lookback_days
-        )
+        closes = _load_closes(db, pos.actif_id, pos.actif.symbole, lookback_days)
+        if devise != "EUR" and not closes.empty:
+            fx = market_service.fx_history(db, devise, "6mo" if lookback_days > 90 else "3mo")
+            if fx:
+                fx_s = pd.Series(fx)
+                fx_s.index = pd.to_datetime(fx_s.index)
+                fx_aligned = fx_s.reindex(closes.index.normalize(), method="ffill").fillna(taux_now)
+                closes = closes / fx_aligned.values  # rendements incluant le risque de change
+            else:
+                closes = closes / taux_now
+        prices_hist[pos.id] = closes
 
     valeur_positions = sum(values.values())
     valeur_totale = solde + valeur_positions
@@ -185,7 +229,7 @@ def compute_risk(
     rendement_annualise = rendement_moyen * TRADING_DAYS
 
     sharpe = (
-        (rendement_annualise - RISK_FREE_RATE) / vol_annualisee
+        (rendement_annualise - taux_sans_risque()) / vol_annualisee
         if vol_annualisee > 0
         else 0.0
     )
@@ -197,7 +241,8 @@ def compute_risk(
 
     # 5. Drawdown max sur la valeur simulée du portefeuille
     # (quantités actuelles × prix historiques + solde actuel)
-    portfolio_values = (df_prices * pd.Series(values)).sum(axis=1) + solde
+    # Correction 3 : prix historiques x QUANTITÉS détenues (et non x valeurs)
+    portfolio_values = (df_prices * pd.Series(quantities)).sum(axis=1) + solde
     running_max = portfolio_values.cummax()
     drawdowns = (portfolio_values - running_max) / running_max
     drawdown_max_pct = float(drawdowns.min()) * 100
@@ -208,14 +253,20 @@ def compute_risk(
     n = len(weights)
     hhi_normalise = (raw_hhi - 1 / n) / (1 - 1 / n) if n > 1 else 1.0
 
-    # 7. Détail par position
+    # 7. Contribution au risque d'Euler (point mineur C) : RC_i = w_i (Σw)_i / σ_p,
+    #    covariances incluses ; la somme des contributions égale la volatilité.
+    cov = df_returns.cov() * TRADING_DAYS
+    w = weights.reindex(cov.columns).fillna(0)
+    sigma_p = float(np.sqrt(w @ cov @ w))
+    contrib_euler = (w * (cov @ w) / sigma_p) if sigma_p > 0 else w * 0.0
+
+    # 8. Détail par position
     position_risks: list[PositionRisk] = []
     for pos, price, value in position_metas:
         col = df_returns[pos.id] if pos.id in df_returns.columns else pd.Series(dtype=float)
         vol_pos = _safe_std(col) * np.sqrt(TRADING_DAYS) if not col.empty else 0.0
         var_pos = abs(float(np.percentile(col, 5))) if not col.empty else 0.0
-        # Contribution au risque = w_i × vol_i (approx. naïve sans covariance)
-        contribution = (value / valeur_positions) * vol_pos
+        contribution = float(contrib_euler.get(pos.id, 0.0))
         position_risks.append(
             PositionRisk(
                 position_id=pos.id,
