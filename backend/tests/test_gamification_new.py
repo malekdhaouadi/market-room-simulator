@@ -74,7 +74,7 @@ class TestLeconContent:
         for l in LECONS:
             count = len(l["etapes"])
             assert 8 <= count <= 10, (
-                f"leçon {l['id']} ({l['titre']}) a {count} Ã©tapes, attendu 8-10."
+                f"leçon {l['id']} ({l['titre']}) a {count} étapes, attendu 8-10."
             )
 
     def test_no_card_exceeds_60_words(self):
@@ -149,7 +149,7 @@ class TestLeconContent:
                     for s in l["etapes"]:
                         types_seen.add(s["type"])
             assert len(types_seen) >= 4, (
-                f"Parcours {parcours} n'utilise que {len(types_seen)} types d'Ã©tape."
+                f"Parcours {parcours} n'utilise que {len(types_seen)} types d'étape."
             )
 
     def test_qcm_has_exactly_4_options(self):
@@ -223,7 +223,7 @@ class TestGetLecon:
              if any(s["type"] == "associer" for s in l["etapes"])), None
         )
         if lecon_with_assoc is None:
-            pytest.skip("Pas de leçon avec associer dans les donnÃ©es")
+            pytest.skip("Pas de leçon avec associer dans les données")
         r = client.get(f"/gamification/lecon/{lecon_with_assoc['id']}", headers=admin_headers)
         for step in r.json()["etapes"]:
             if step["type"] == "associer":
@@ -675,7 +675,7 @@ class TestProgressFields:
         db.commit()
         r = client.get("/gamification/progress", headers=auth_headers)
         body = r.json()
-        assert body["xp_rang"] == "StratÃ¨ge"
+        assert body["xp_rang"] == "Stratège"
         assert body["rang_suivant"] is None
         assert body["xp_rang_suivant"] is None
 
