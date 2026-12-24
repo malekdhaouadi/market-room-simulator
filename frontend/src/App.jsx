@@ -1,9 +1,11 @@
 import { lazy, Suspense } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import AdminRoute from './components/layout/AdminRoute'
+import AdminLayout from './components/layout/AdminLayout'
 import AppLayout from './components/layout/AppLayout'
 import OnboardingGuard from './components/layout/OnboardingGuard'
 import ProtectedRoute from './components/layout/ProtectedRoute'
+import UserRoute from './components/layout/UserRoute'
 import { AuthProvider } from './context/AuthContext'
 import { GamificationProvider } from './context/GamificationContext'
 import { ToastProvider } from './components/ui/Toast'
@@ -63,6 +65,17 @@ function AppRoutes() {
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
       <Route element={<ProtectedRoute />}>
+        {/* Espace administrateur : menu latéral dédié */}
+        <Route element={<AdminRoute />}>
+          <Route path="admin" element={<AdminLayout />}>
+            <Route index element={<Admin section="dashboard" />} />
+            <Route path="utilisateurs" element={<Admin section="users" />} />
+            <Route path="journal" element={<Admin section="journal" />} />
+            <Route path="donnees" element={<Admin section="data" />} />
+          </Route>
+        </Route>
+        {/* Espace utilisateur : barre de navigation en haut */}
+        <Route element={<UserRoute />}>
         {/* Onboarding – protected but no sidebar, lazily loaded */}
         <Route
           path="/onboarding"
@@ -108,9 +121,6 @@ function AppRoutes() {
                 </Suspense>
               }
             />
-            <Route element={<AdminRoute />}>
-              <Route path="admin" element={<Admin />} />
-            </Route>
             {AnimationsDevPage && (
               <Route
                 path="dev/animations"
@@ -122,6 +132,7 @@ function AppRoutes() {
               />
             )}
           </Route>
+        </Route>
         </Route>
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

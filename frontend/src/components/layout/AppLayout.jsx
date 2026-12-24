@@ -1,51 +1,69 @@
-﻿import {
+﻿import { useEffect, useRef, useState } from 'react'
+import {
   Activity,
   BrainCircuit,
   BriefcaseBusiness,
   ChartCandlestick,
+  ChevronDown,
   ClipboardList,
   GraduationCap,
-  LogOut,
+  House,
+  Menu,
   ShieldAlert,
   Trophy,
-  Users,
+  Umbrella,
+  X,
 } from 'lucide-react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
-import manifest from '../../animations/sprites.manifest.json'
 import useAuth from '../../context/useAuth'
 import useMarketData from '../../context/useMarketData'
 import ErrorBoundary from '../ErrorBoundary'
 import MarketPulse from '../market/MarketPulse'
 import MarketClock from './MarketClock'
 import TopbarChips from './TopbarChips'
+import UserMenu from './UserMenu'
 import './layout.css'
-import './account-menu.css'
+import './topnav.css'
 
-const workspaceLinks = [
-  { to: '/', label: 'Vue d’ensemble', Icon: BriefcaseBusiness, end: true },
-  { to: '/markets', label: 'Marchés', Icon: ChartCandlestick },
-  { to: '/orders', label: 'Trading', Icon: ClipboardList },
-  { to: '/portfolio', label: 'Portefeuille', Icon: BriefcaseBusiness },
-  { to: '/risk', label: 'Analyse du risque', Icon: ShieldAlert },
-  { to: '/ai', label: 'Prédictions IA', Icon: BrainCircuit },
-  { to: '/stress', label: 'Stress tests bancaires', Icon: Activity },
-  { to: '/assurance', label: 'Assurance', Icon: ShieldAlert },
-  { to: '/learn', label: 'Apprendre', Icon: GraduationCap },
-  { to: '/classement', label: 'Classement', Icon: Trophy },
+// Navigation de l'utilisateur : une barre en haut avec trois menus déroulants
+const NAV_GROUPS = [
+  {
+    label: 'Investir',
+    links: [
+      { to: '/markets', label: 'Marchés', Icon: ChartCandlestick, hint: 'Cours et graphiques des actifs' },
+      { to: '/orders', label: 'Trading', Icon: ClipboardList, hint: 'Historique et suivi des ordres' },
+      { to: '/portfolio', label: 'Portefeuille', Icon: BriefcaseBusiness, hint: 'Positions, stop-loss, performance' },
+    ],
+  },
+  {
+    label: 'Analyser',
+    links: [
+      { to: '/risk', label: 'Analyse du risque', Icon: ShieldAlert, hint: 'VaR, Sharpe, drawdown, contributions' },
+      { to: '/ai', label: 'Prédictions IA', Icon: BrainCircuit, hint: 'Direction du lendemain expliquée' },
+      { to: '/stress', label: 'Stress tests bancaires', Icon: Activity, hint: 'Scénarios EBA sur banques réelles' },
+      { to: '/assurance', label: 'Assurance', Icon: Umbrella, hint: 'Tarification auto, habitation, vie' },
+    ],
+  },
+  {
+    label: 'Apprendre',
+    links: [
+      { to: '/learn', label: 'Formation', Icon: GraduationCap, hint: 'Leçons, quiz et capital à débloquer' },
+      { to: '/classement', label: 'Classement', Icon: Trophy, hint: 'Classement des apprenants par XP' },
+    ],
+  },
 ]
 
 const routeTitles = {
-  '/': { section: 'Vue d’ensemble', title: 'Vue d’ensemble' },
-  '/markets': { section: 'Marchés', title: 'Marchés' },
-  '/orders': { section: 'Trading', title: 'Trading' },
-  '/portfolio': { section: 'Portefeuille', title: 'Portefeuille' },
-  '/risk': { section: 'Gestion des risques', title: 'Analyse du risque' },
-  '/ai': { section: 'Intelligence de marché', title: 'Prédictions IA' },
-  '/stress': { section: 'Gestion des risques', title: 'Stress tests bancaires' },
-  '/assurance': { section: 'Assurance', title: 'Assurance' },
-  '/learn': { section: 'Formation', title: 'Apprendre' },
-  '/admin': { section: 'Gestion', title: 'Administration' },
-  '/classement': { section: 'Formation', title: 'Classement' },
+  '/': { section: 'Accueil', title: 'Vue d’ensemble' },
+  '/markets': { section: 'Investir', title: 'Marchés' },
+  '/orders': { section: 'Investir', title: 'Trading' },
+  '/portfolio': { section: 'Investir', title: 'Portefeuille' },
+  '/risk': { section: 'Analyser', title: 'Analyse du risque' },
+  '/ai': { section: 'Analyser', title: 'Prédictions IA' },
+  '/stress': { section: 'Analyser', title: 'Stress tests bancaires' },
+  '/assurance': { section: 'Analyser', title: 'Assurance' },
+  '/learn': { section: 'Apprendre', title: 'Formation' },
+  '/classement': { section: 'Apprendre', title: 'Classement' },
 }
 
 function getRouteTitle(pathname) {
@@ -54,65 +72,65 @@ function getRouteTitle(pathname) {
   if (assetPath) {
     let symbole = assetPath[1]
     try { symbole = decodeURIComponent(symbole) } catch { symbole = assetPath[1] }
-    return { section: 'Marchés', title: `Actif · ${symbole}` }
+    return { section: 'Investir', title: `Actif · ${symbole}` }
   }
-  return { section: 'Espace de travail', title: 'Kairo' }
+  return { section: 'Kairo', title: 'Kairo' }
 }
 
-function initials(name = '') {
-  return name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toLocaleUpperCase('fr-FR') || '?'
+function isGroupActive(group, pathname) {
+  return group.links.some(({ to }) => pathname === to || pathname.startsWith(`${to}/`))
 }
 
-function AvatarDisplay({ user }) {
-  const avatarKey = user?.id ? localStorage.getItem(`kairo_avatar_${user.id}`) : null
-  const entry = avatarKey ? manifest[avatarKey] : null
-  if (entry && entry.type === 'static') {
-    return (
-      <img
-        className="account-avatar account-avatar-sprite"
-        src={entry.src}
-        alt=""
-        aria-hidden="true"
-        style={{ width: 32, height: 32, objectFit: 'contain', borderRadius: '50%' }}
-      />
-    )
-  }
-  return <span className="account-avatar" aria-hidden="true">{initials(user?.nom)}</span>
-}
+function NavGroup({ group, pathname, open, onToggle, onClose }) {
+  const ref = useRef(null)
+  const active = isGroupActive(group, pathname)
 
-function UserMenu({ user, logout }) {
-  const role = user?.role === 'ADMINISTRATEUR' ? 'Administrateur' : 'Utilisateur'
+  useEffect(() => {
+    if (!open) return undefined
+    function onPointer(event) {
+      if (ref.current && !ref.current.contains(event.target)) onClose()
+    }
+    function onKey(event) {
+      if (event.key === 'Escape') onClose()
+    }
+    document.addEventListener('pointerdown', onPointer)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onPointer)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open, onClose])
+
+  const panelId = `topnav-panel-${group.label}`
   return (
-    <details className="account-menu">
-      <summary className="account-trigger" aria-label="Ouvrir le menu du compte">
-        <AvatarDisplay user={user} />
-        <span className="account-trigger-name">{user?.nom}</span>
-      </summary>
-      <div className="account-popover">
-        <strong>{user?.nom}</strong>
-        <span>{user?.email}</span>
-        <span>{role}{user?.niveau ? ` · Niveau ${user.niveau}` : ''}</span>
-        <button type="button" className="account-logout" onClick={logout}>
-          <LogOut size={18} aria-hidden="true" />
-          Déconnexion
-        </button>
+    <div className={`topnav-group${open ? ' is-open' : ''}`} ref={ref}>
+      <button
+        type="button"
+        className={`topnav-trigger${active ? ' active' : ''}`}
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={onToggle}
+      >
+        {group.label}
+        <ChevronDown size={15} aria-hidden="true" className="topnav-chevron" />
+      </button>
+      <div className="topnav-panel" id={panelId} hidden={!open}>
+        {group.links.map(({ to, label, Icon, hint }) => (
+          <NavLink
+            key={to}
+            to={to}
+            className={({ isActive }) => `topnav-item${isActive ? ' active' : ''}`}
+            onClick={onClose}
+          >
+            <Icon size={18} aria-hidden="true" />
+            <span className="topnav-item-text">
+              <strong>{label}</strong>
+              <small>{hint}</small>
+            </span>
+          </NavLink>
+        ))}
       </div>
-    </details>
-  )
-}
-
-function NavigationLink({ link }) {
-  const { to, label, Icon, end } = link
-  return (
-    <NavLink
-      className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}
-      end={end}
-      to={to}
-      title={label}
-    >
-      <Icon size={18} aria-hidden="true" />
-      <span>{label}</span>
-    </NavLink>
+    </div>
   )
 }
 
@@ -121,61 +139,86 @@ export default function AppLayout() {
   const { lastUpdate } = useMarketData()
   const { pathname } = useLocation()
   const route = getRouteTitle(pathname)
-  const isAdmin = user?.role === 'ADMINISTRATEUR'
   const isDashboard = pathname === '/'
+  const [openGroup, setOpenGroup] = useState(null)
+  const [mobileOpen, setMobileOpen] = useState(false)
+
+  // Referme les menus à chaque changement de page
+  useEffect(() => {
+    setOpenGroup(null)
+    setMobileOpen(false)
+  }, [pathname])
 
   return (
-    <div className="app-shell">
-      <aside className="sidebar">
-        <NavLink className="brand" to="/" aria-label="Kairo, accueil">
-          <img src="/logo.jpg" alt="Kairo" />
+    <div className="app-shell app-shell-top">
+      <header className="topnav">
+        <NavLink className="topnav-brand" to="/" aria-label="Kairo, accueil">
+          <img src="/logo.jpg" alt="" />
           <span>KAIRO.</span>
         </NavLink>
-        <nav className="main-nav" aria-label="Navigation principale">
-          <span className="nav-section-title">ESPACE DE TRAVAIL</span>
-          {workspaceLinks.map((link) => <NavigationLink key={link.to} link={link} />)}
-          {isAdmin && (
+
+        <button
+          type="button"
+          className="topnav-burger"
+          aria-label={mobileOpen ? 'Fermer le menu' : 'Ouvrir le menu'}
+          aria-expanded={mobileOpen}
+          onClick={() => setMobileOpen((v) => !v)}
+        >
+          {mobileOpen ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
+        </button>
+
+        <nav className={`topnav-menu${mobileOpen ? ' is-mobile-open' : ''}`} aria-label="Navigation principale">
+          <NavLink to="/" end className={({ isActive }) => `topnav-trigger${isActive ? ' active' : ''}`}>
+            <House size={15} aria-hidden="true" />
+            Accueil
+          </NavLink>
+          {NAV_GROUPS.map((group) => (
+            <NavGroup
+              key={group.label}
+              group={group}
+              pathname={pathname}
+              open={openGroup === group.label}
+              onToggle={() => setOpenGroup((g) => (g === group.label ? null : group.label))}
+              onClose={() => setOpenGroup(null)}
+            />
+          ))}
+        </nav>
+
+        <div className="topbar-actions">
+          <MarketClock />
+          <span className="last-updated">
+            Mise à jour <span className="num">{lastUpdate || '—'}</span>
+          </span>
+          <TopbarChips />
+          <UserMenu user={user} logout={logout} />
+        </div>
+      </header>
+
+      {!isDashboard && <MarketPulse compact />}
+
+      <div className="topnav-page-head">
+        <div className="breadcrumb">
+          <span>{route.section}</span>
+          {route.section !== route.title && (
             <>
-              <span className="nav-section-title nav-section-management">GESTION</span>
-              <NavigationLink link={{ to: '/admin', label: 'Administration', Icon: Users }} />
+              <span aria-hidden="true">/</span>
+              <span>{route.title}</span>
             </>
           )}
-        </nav>
-        <div className="sidebar-footer">
-          <span className="sidebar-caption">ENVIRONNEMENT DE SIMULATION</span>
         </div>
-      </aside>
-      <div className="workspace">
-        <header className="topbar">
-          <div className="page-heading">
-            <div className="breadcrumb">
-              <span>Espace de travail</span>
-              <span aria-hidden="true">/</span>
-              <span>{route.section}</span>
-            </div>
-            <div className="page-title" aria-hidden="true">{route.title}</div>
-          </div>
-          <div className="topbar-actions">
-            <MarketClock />
-            <span className="last-updated">
-              Dernière mise à jour <span className="num">{lastUpdate || '—'}</span>
-            </span>
-            <TopbarChips />
-            <UserMenu user={user} logout={logout} />
-          </div>
-        </header>
-        {!isDashboard && <MarketPulse compact />}
-        <main className="page-content">
-          {isDashboard && <MarketPulse />}
-          <h1 className="visually-hidden">{route.title}</h1>
-          <ErrorBoundary>
-            <Outlet />
-          </ErrorBoundary>
-        </main>
-        <footer className="workspace-footer">
-          Plateforme pédagogique : aucune transaction réelle.
-        </footer>
+        <div className="page-title" aria-hidden="true">{route.title}</div>
       </div>
+
+      <main className="page-content topnav-content">
+        {isDashboard && <MarketPulse />}
+        <h1 className="visually-hidden">{route.title}</h1>
+        <ErrorBoundary>
+          <Outlet />
+        </ErrorBoundary>
+      </main>
+      <footer className="workspace-footer">
+        Plateforme pédagogique : aucune transaction réelle.
+      </footer>
     </div>
   )
 }

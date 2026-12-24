@@ -9,11 +9,15 @@ import { useEffect, useState } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { getProgress } from '../../api/gamification'
 import Skeleton from '../ui/Skeleton'
+import useAuth from '../../context/useAuth'
 
-const SESSION_KEY = 'kairo_quiz_checked'
+const SESSION_PREFIX = 'kairo_quiz_checked_'
 
 export default function OnboardingGuard() {
   const { pathname } = useLocation()
+  const { user } = useAuth()
+  // Clé propre à chaque compte : changer de compte refait la vérification
+  const SESSION_KEY = `${SESSION_PREFIX}${user?.id ?? 'anonyme'}`
   const lessonRoute = pathname.startsWith('/learn/lesson/')
   const [status, setStatus] = useState(() => {
     // If we've already confirmed quiz_fait this session, skip the fetch

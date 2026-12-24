@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import * as adminApi from '../api/admin'
+import * as marketApi from '../api/market'
+import * as stressApi from '../api/stress'
 import { extractError } from '../api/errors'
 import Badge from '../components/ui/Badge'
 import Card from '../components/ui/Card'
@@ -27,12 +29,13 @@ function ActivityBadge({ action }) {
   return <Badge variant={activityVariants[action] || 'neutre'}>{action}</Badge>
 }
 
-export default function Admin() {
+export default function Admin({ section = 'dashboard' }) {
   const { user: currentUser } = useAuth()
   const { showToast } = useToast()
   const [users, setUsers] = useState(initialResource)
   const [stats, setStats] = useState(initialResource)
   const [activity, setActivity] = useState(initialResource)
+  const [platform, setPlatform] = useState(initialResource)
   const [selectedUser, setSelectedUser] = useState(null)
   const [deleting, setDeleting] = useState(false)
 
@@ -63,13 +66,29 @@ export default function Admin() {
     }
   }, [])
 
-  const loadAll = useCallback(() => {
-    void Promise.allSettled([loadUsers(), loadStats(), loadActivity()])
-  }, [loadActivity, loadStats, loadUsers])
+  // Données de référence : actifs suivis, banques et scénarios de stress
+  const loadPlatform = useCallback(async () => {
+    setPlatform((current) => ({ ...current, loading: true, error: '' }))
+    try {
+      const [assets, banks, scenarios] = await Promise.all([
+        marketApi.assets(), stressApi.banks(), stressApi.scenarios(),
+      ])
+      setPlatform({ data: { assets, banks, scenarios }, loading: false, error: '' })
+    } catch (error) {
+      setPlatform((current) => ({ ...current, loading: false, error: extractError(error) }))
+    }
+  }, [])
 
+  // Chaque rubrique ne charge que ce qu'elle affiche
   useEffect(() => {
-    loadAll()
-  }, [loadAll])
+    const loaders = {
+      dashboard: [loadStats, loadActivity],
+      users: [loadUsers],
+      journal: [loadActivity],
+      data: [loadStats, loadPlatform],
+    }[section] ?? []
+    void Promise.allSettled(loaders.map((load) => load()))
+  }, [section, loadActivity, loadPlatform, loadStats, loadUsers])
 
   const updateRole = useCallback(async (target, role) => {
     try {
@@ -98,7 +117,7 @@ export default function Admin() {
       await adminApi.deleteUser(selectedUser.id)
       setSelectedUser(null)
       showToast('Utilisateur supprimé.', 'success')
-      await Promise.allSettled([loadUsers(), loadStats()])
+      await loadUsers()
     } catch (error) {
       showToast(extractError(error), 'error')
     } finally {
@@ -163,17 +182,41 @@ export default function Admin() {
     { key: 'date', label: 'Date', render: (entry) => <span className="num">{formatDateTime(entry.date)}</span> },
     { key: 'action', label: 'Action', render: (entry) => <ActivityBadge action={entry.action} /> },
     { key: 'utilisateur_email', label: 'Compte', render: (entry) => entry.utilisateur_email || 'Anonyme' },
+    { key: 'details', label: 'Détails', sortable: false, render: (entry) => entry.details || '—' },
   ], [])
 
   const statCards = stats.data ? [
-    ['Utilisateurs', stats.data.utilisateurs_total, `${formatNumber(stats.data.utilisateurs_actifs, 0)} actifs`],
-    ['Ordres', stats.data.ordres_total, `${formatNumber(stats.data.ordres_en_attente, 0)} en attente`],
+    ['Utilisateurs', stats.data.utilisateurs_total, `${formatNumber(stats.data.utilisateurs_actifs, 0)} actifs · ${formatNumber(stats.data.administrateurs, 0)} admin`],
+    ['Ordres', stats.data.ordres_total, `${formatNumber(stats.data.ordres_executes, 0)} exécutés · ${formatNumber(stats.data.ordres_en_attente, 0)} en attente`],
     ['Valeur des portefeuilles', formatMoney(stats.data.valeur_portefeuilles_total), `${formatNumber(stats.data.positions_ouvertes, 0)} positions ouvertes`],
-    ['Prédictions IA', stats.data.predictions_total, `${formatNumber(stats.data.stress_runs_total, 0)} stress tests`],
+    ['Volume échangé', formatMoney(stats.data.volume_echange_total), `${formatNumber(stats.data.transactions_total, 0)} transactions`],
+    ['Prédictions IA', stats.data.predictions_total, 'générées par les utilisateurs'],
+    ['Stress tests', stats.data.stress_runs_total, 'simulations lancées'],
+    ['Contrats d’assurance', stats.data.contrats_assurance_total, `${formatNumber(stats.data.assures_total, 0)} assurés`],
+    ['Ratio de sinistralité', formatNumber(stats.data.ratio_sinistralite_global, 3), 'sinistres payés / primes'],
   ] : []
 
-  return (
-    <div className="admin-page">
+  const assetColumns = [
+    { key: 'symbole', label: 'Symbole', render: (a) => <span className="num">{a.symbole}</span> },
+    { key: 'nom', label: 'Nom' },
+    { key: 'type', label: 'Type' },
+  ]
+
+  const bankColumns = [
+    { key: 'nom', label: 'Banque' },
+    { key: 'type', label: 'Type' },
+    { key: 'ratio_solvabilite', label: 'Solvabilité', numeric: true, render: (b) => formatNumber(b.ratio_solvabilite, 4) },
+    { key: 'taux_npl', label: 'Créances douteuses', numeric: true, render: (b) => formatNumber(b.taux_npl, 4) },
+    { key: 'ratio_liquidite', label: 'Liquidité', numeric: true, render: (b) => formatNumber(b.ratio_liquidite, 2) },
+  ]
+
+  const scenarioColumns = [
+    { key: 'nom', label: 'Scénario' },
+    { key: 'description', label: 'Description', render: (sc) => sc.description || '—' },
+  ]
+
+  const statsBlock = (
+    <>
       {stats.loading && <div className="admin-stat-skeleton"><Skeleton lines={3} /></div>}
       {stats.error && <ErrorState message={stats.error} onRetry={loadStats} />}
       {stats.data && (
@@ -187,28 +230,82 @@ export default function Admin() {
           ))}
         </div>
       )}
+    </>
+  )
 
-      <Card title="Utilisateurs">
-        {users.loading && <Skeleton lines={8} />}
-        {users.error && <ErrorState message={users.error} onRetry={loadUsers} />}
-        {users.data && !users.loading && users.data.length === 0 && (
-          <EmptyState title="Aucun utilisateur" description="Aucun compte utilisateur n’est présent." />
-        )}
-        {users.data?.length > 0 && !users.loading && (
-          <DataTable columns={userColumns} rows={users.data} />
-        )}
-      </Card>
+  const activityBlock = (title, pageSize) => (
+    <Card title={title}>
+      {activity.loading && <Skeleton lines={6} />}
+      {activity.error && <ErrorState message={activity.error} onRetry={loadActivity} />}
+      {activity.data && !activity.loading && activity.data.length === 0 && (
+        <EmptyState title="Aucune activité récente" description="Le journal d’audit ne contient pas encore d’événement." />
+      )}
+      {activity.data?.length > 0 && !activity.loading && (
+        <DataTable columns={activityColumns} rows={activity.data} pageSize={pageSize} />
+      )}
+    </Card>
+  )
 
-      <Card title="Journal d’audit">
-        {activity.loading && <Skeleton lines={6} />}
-        {activity.error && <ErrorState message={activity.error} onRetry={loadActivity} />}
-        {activity.data && !activity.loading && activity.data.length === 0 && (
-          <EmptyState title="Aucune activité récente" description="Le journal d’audit ne contient pas encore d’événement." />
-        )}
-        {activity.data?.length > 0 && !activity.loading && (
-          <DataTable columns={activityColumns} rows={activity.data} pageSize={20} />
-        )}
-      </Card>
+  return (
+    <div className="admin-page">
+      {section === 'dashboard' && (
+        <>
+          {statsBlock}
+          {activityBlock('Dernières activités', 8)}
+        </>
+      )}
+
+      {section === 'users' && (
+        <Card title="Utilisateurs">
+          {users.loading && <Skeleton lines={8} />}
+          {users.error && <ErrorState message={users.error} onRetry={loadUsers} />}
+          {users.data && !users.loading && users.data.length === 0 && (
+            <EmptyState title="Aucun utilisateur" description="Aucun compte utilisateur n’est présent." />
+          )}
+          {users.data?.length > 0 && !users.loading && (
+            <DataTable columns={userColumns} rows={users.data} />
+          )}
+        </Card>
+      )}
+
+      {section === 'journal' && activityBlock('Journal d’audit', 20)}
+
+      {section === 'data' && (
+        <>
+          {platform.loading && <Skeleton lines={8} />}
+          {platform.error && <ErrorState message={platform.error} onRetry={loadPlatform} />}
+          {platform.data && (
+            <>
+              <Card title={`Actifs suivis (${platform.data.assets.length})`}>
+                <DataTable columns={assetColumns} rows={platform.data.assets} pageSize={10} />
+              </Card>
+              <Card title={`Banques du stress test (${platform.data.banks.length})`}>
+                <DataTable columns={bankColumns} rows={platform.data.banks} pageSize={10} />
+              </Card>
+              <Card title={`Scénarios de stress (${platform.data.scenarios.length})`}>
+                <DataTable columns={scenarioColumns} rows={platform.data.scenarios} pageSize={10} />
+              </Card>
+            </>
+          )}
+          {stats.data && (
+            <Card title="Assurance">
+              <div className="admin-stats">
+                {[
+                  ['Primes collectées', formatMoney(stats.data.primes_collectees_total)],
+                  ['Sinistres déclarés', formatMoney(stats.data.sinistres_declares_total)],
+                  ['Sinistres payés', formatMoney(stats.data.sinistres_payes_total)],
+                  ['Ratio de sinistralité', formatNumber(stats.data.ratio_sinistralite_global, 3)],
+                ].map(([label, value]) => (
+                  <section className="admin-stat" key={label}>
+                    <span>{label}</span>
+                    <strong className="num">{value}</strong>
+                  </section>
+                ))}
+              </div>
+            </Card>
+          )}
+        </>
+      )}
 
       <ConfirmDialog
         open={Boolean(selectedUser)}
