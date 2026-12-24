@@ -5,7 +5,7 @@
  *   userId   string | number
  *   onFinish () => void
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import CountUp from '../../animations/CountUp'
 import AvatarPicker from '../../components/gamification/AvatarPicker'
 import useRewards from '../../animations/rewards/useRewards'
@@ -29,10 +29,13 @@ export default function ObResult({ result, userId, onFinish }) {
     return stored ?? 'avatar-ai'
   })
 
-  // Fire badge celebration once on mount
+  // Fire badge celebration once on mount (le garde évite le double affichage
+  // en mode développement, où React exécute les effets deux fois)
+  const celebrated = useRef(false)
   useEffect(() => {
     const niveau = NIVEAU_TO_BADGE[result.niveau_attribue]
-    if (niveau) {
+    if (niveau && !celebrated.current) {
+      celebrated.current = true
       celebrate({ type: 'badge', niveau, xp: result.xp_gagne })
     }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -62,7 +65,7 @@ export default function ObResult({ result, userId, onFinish }) {
         <CountUp to={result.score_max} from={0} digits={0} />
       </p>
 
-      <p style={{ fontSize: 15, fontWeight: 600, color: 'var(--cream)' }}>
+      <p style={{ fontSize: 15, fontWeight: 600, color: 'var(--soil)' }}>
         Niveau attribué&nbsp;: <strong>{niveauLabel}</strong>
       </p>
 

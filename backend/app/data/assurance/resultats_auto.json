@@ -1,0 +1,90 @@
+{
+  "source": "freMTPL2 (OpenML 41214/41215)",
+  "n_contrats": 678013,
+  "n_test": 169504,
+  "frequence_moyenne": 0.07372,
+  "severite_moyenne": 1944.55,
+  "frequence": [
+    {
+      "modele": "constante",
+      "deviance": 0.47641,
+      "ratio_predit_observe": 1.0022
+    },
+    {
+      "modele": "glm_poisson",
+      "deviance": 0.4563,
+      "ratio_predit_observe": 1.0024
+    },
+    {
+      "modele": "gradient_boosting",
+      "deviance": 0.44632,
+      "ratio_predit_observe": 1.0051
+    }
+  ],
+  "severite": [
+    {
+      "modele": "constante",
+      "deviance": 1.3757,
+      "ratio_predit_observe": 1.0009
+    },
+    {
+      "modele": "glm_gamma",
+      "deviance": 1.36209,
+      "ratio_predit_observe": 0.9995
+    },
+    {
+      "modele": "gradient_boosting",
+      "deviance": 1.38275,
+      "ratio_predit_observe": 0.9436
+    }
+  ],
+  "modalites": {
+    "VehGas": [
+      "Diesel",
+      "Regular"
+    ],
+    "Area": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "E",
+      "F"
+    ],
+    "Region": [
+      "R11",
+      "R21",
+      "R22",
+      "R23",
+      "R24",
+      "R25",
+      "R26",
+      "R31",
+      "R41",
+      "R42",
+      "R43",
+      "R52",
+      "R53",
+      "R54",
+      "R72",
+      "R73",
+      "R74",
+      "R82",
+      "R83",
+      "R91",
+      "R93",
+      "R94"
+    ]
+  },
+  "valeurs_medianes": {
+    "DrivAge": 44.0,
+    "BonusMalus": 50.0,
+    "VehPower": 6.0,
+    "VehAge": 6.0
+  },
+  "valeurs_frequentes": {
+    "VehGas": "Regular",
+    "Area": "C",
+    "Region": "R24"
+  }
+}

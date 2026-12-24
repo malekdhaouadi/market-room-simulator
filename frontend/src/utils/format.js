@@ -78,7 +78,8 @@ export function formatTimeParis(value = new Date()) {
 
 export function currencyOf(symbole = '') {
   if (forexDigits.has(symbole) || indexSymbols.has(symbole)) return null
-  return symbole.endsWith('.PA') ? 'EUR' : 'USD'
+  if (symbole === '^FTSE') return 'GBP'
+  return symbole.endsWith('.PA') || symbole.endsWith('.AS') ? 'EUR' : 'USD'
 }
 
 export function priceUnit(symbole = '') {

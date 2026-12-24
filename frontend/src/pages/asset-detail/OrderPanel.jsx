@@ -59,9 +59,11 @@ export default function OrderPanel({
   const quantityValue = Number(quantite)
   const estimate = useMemo(() => {
     if (!positiveNumber(quantite) || !Number.isFinite(unitPrice) || unitPrice <= 0) return null
-    const montant = quantityValue * unitPrice
+    // Montant converti en euros : prix dans la devise de cotation / taux EUR (correction 1A)
+    const taux = Number(quote?.taux_eur) > 0 ? Number(quote.taux_eur) : 1
+    const montant = (quantityValue * unitPrice) / taux
     return { montant, frais: montant * 0.001 }
-  }, [quantite, quantityValue, unitPrice])
+  }, [quantite, quantityValue, unitPrice, quote?.taux_eur])
 
   const closeRiskModal = useCallback(() => {
     if (!submitting) setRiskConfirmation(null)
@@ -74,7 +76,12 @@ export default function OrderPanel({
       const result = await ordersApi.create(payload)
       setRiskConfirmation(null)
       if (result.statut === 'EN_ATTENTE') {
-        showToast('Ordre limite enregistré, en attente.', 'success')
+        showToast(
+          result.type === 'MARCHE'
+            ? (result.risk_warning || 'Marché fermé : ordre enregistré en attente de la réouverture.')
+            : 'Ordre limite enregistré, en attente.',
+          'success',
+        )
       } else {
         showToast(
           <>
@@ -145,8 +152,8 @@ export default function OrderPanel({
             <span className="field-label">Quantité</span>
             <input
               type="number"
-              min="0"
-              step="any"
+              min="1"
+              step="1"
               value={quantite}
               onChange={(event) => setQuantite(event.target.value)}
               required

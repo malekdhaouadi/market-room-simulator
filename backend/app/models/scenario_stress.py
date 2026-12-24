@@ -13,3 +13,4 @@ class ScenarioStress(Base):
     variation_chomage = Column(Numeric(8, 4), default=0)
     variation_defaut = Column(Numeric(8, 4), default=0)
     variation_marche = Column(Numeric(8, 4), default=0)
+    variation_pib = Column(Numeric(8, 4), nullable=True)  # choc PIB cumulé (%)

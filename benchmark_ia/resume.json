@@ -1,0 +1,51 @@
+{
+  "source": "Yahoo Finance 5 ans",
+  "n_actifs": 15,
+  "periodes": 5,
+  "cibles": {
+    "J+1": {
+      "naif": {
+        "accuracy_moyenne": 0.5138,
+        "auc_moyenne": 0.5,
+        "actifs_ou_bat_le_naif": null
+      },
+      "regression_logistique": {
+        "accuracy_moyenne": 0.5146,
+        "auc_moyenne": 0.5062,
+        "actifs_ou_bat_le_naif": 8
+      },
+      "random_forest": {
+        "accuracy_moyenne": 0.5077,
+        "auc_moyenne": 0.5067,
+        "actifs_ou_bat_le_naif": 6
+      },
+      "gradient_boosting": {
+        "accuracy_moyenne": 0.5094,
+        "auc_moyenne": 0.51,
+        "actifs_ou_bat_le_naif": 9
+      }
+    },
+    "J+5": {
+      "naif": {
+        "accuracy_moyenne": 0.5339,
+        "auc_moyenne": 0.5,
+        "actifs_ou_bat_le_naif": null
+      },
+      "regression_logistique": {
+        "accuracy_moyenne": 0.5167,
+        "auc_moyenne": 0.5152,
+        "actifs_ou_bat_le_naif": 3
+      },
+      "random_forest": {
+        "accuracy_moyenne": 0.5184,
+        "auc_moyenne": 0.5077,
+        "actifs_ou_bat_le_naif": 4
+      },
+      "gradient_boosting": {
+        "accuracy_moyenne": 0.5073,
+        "auc_moyenne": 0.5054,
+        "actifs_ou_bat_le_naif": 3
+      }
+    }
+  }
+}

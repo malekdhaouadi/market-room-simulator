@@ -32,12 +32,23 @@ class ContratCreate(BaseModel):
     duree_mois: int = Field(12, ge=1, le=120)
     garanties: str | None = None
     franchise: float = Field(0, ge=0, le=10000)
+    # Auto (freMTPL2) : valeurs médianes du portefeuille si absentes
+    bonus_malus: int | None = Field(None, ge=50, le=150)
+    puissance_vehicule: int | None = Field(None, ge=4, le=12)
+    age_vehicule: int | None = Field(None, ge=0, le=20)
+    carburant: Literal["Diesel", "Regular"] | None = None
+    zone: Literal["A", "B", "C", "D", "E", "F"] | None = None
+    region: str | None = Field(None, pattern=r"^R\d{2}$")
+    # Habitation (France Assureurs)
+    type_logement: Literal["MAISON", "APPARTEMENT"] | None = None
+    # Vie (temporaire décès) : obligatoire pour un contrat vie
+    capital_deces: float | None = Field(None, gt=0, le=5_000_000)
 
 
 class ShapFeature(BaseModel):
     variable: str
     contribution: float
-    valeur: float
+    valeur: float | str
 
 
 class ContratResponse(BaseModel):
@@ -105,17 +116,31 @@ class StatsAssuranceResponse(BaseModel):
 
 class SimulerRequest(BaseModel):
     age: int = Field(..., ge=18, le=100)
-    sexe: Literal["M", "F"]
+    # Champs conservés pour compatibilité : n'entrent dans aucun tarif
+    # (le sexe est interdit en tarification dans l'UE depuis le 21/12/2012).
+    sexe: Literal["M", "F"] | None = None
     profession_risque: bool = False
-    situation_familiale: Literal["CELIBATAIRE", "MARIE", "DIVORCE", "VEUF"] = "CELIBATAIRE"
-    revenu_annuel: float = Field(..., ge=0)
+    situation_familiale: Literal["CELIBATAIRE", "MARIE", "DIVORCE", "VEUF"] | None = None
+    revenu_annuel: float | None = Field(None, ge=0)
     type_assurance: Literal["AUTO", "HABITATION", "VIE", "SANTE"]
-    duree_mois: int = Field(12, ge=1, le=120)      
+    duree_mois: int = Field(12, ge=1, le=120)
     franchise: float = Field(0, ge=0, le=10000)
+    # Auto (freMTPL2) : valeurs médianes du portefeuille si absentes
+    bonus_malus: int | None = Field(None, ge=50, le=150)
+    puissance_vehicule: int | None = Field(None, ge=4, le=12)
+    age_vehicule: int | None = Field(None, ge=0, le=20)
+    carburant: Literal["Diesel", "Regular"] | None = None
+    zone: Literal["A", "B", "C", "D", "E", "F"] | None = None
+    region: str | None = Field(None, pattern=r"^R\d{2}$")
+    # Habitation (France Assureurs)
+    type_logement: Literal["MAISON", "APPARTEMENT"] | None = None
+    # Vie (temporaire décès) : obligatoire pour un contrat vie
+    capital_deces: float | None = Field(None, gt=0, le=5_000_000)
 
 
 class SimulerResponse(BaseModel):
     type_assurance: str
+    modele: str | None = None
     probabilite_sinistre: float
     severite_estimee: float
     prime_pure: float

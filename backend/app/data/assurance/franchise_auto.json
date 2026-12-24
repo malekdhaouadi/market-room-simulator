@@ -1,0 +1,85 @@
+{
+  "source": "freMTPL2sev, montants individuels \u00e9cr\u00eat\u00e9s",
+  "points": [
+    {
+      "franchise": 0,
+      "ratio_cout": 1.0,
+      "part_sinistres_au_dela": 1.0
+    },
+    {
+      "franchise": 50,
+      "ratio_cout": 0.97456,
+      "part_sinistres_au_dela": 0.98765
+    },
+    {
+      "franchise": 100,
+      "ratio_cout": 0.95001,
+      "part_sinistres_au_dela": 0.92819
+    },
+    {
+      "franchise": 150,
+      "ratio_cout": 0.92647,
+      "part_sinistres_au_dela": 0.91287
+    },
+    {
+      "franchise": 200,
+      "ratio_cout": 0.90331,
+      "part_sinistres_au_dela": 0.89831
+    },
+    {
+      "franchise": 300,
+      "ratio_cout": 0.85805,
+      "part_sinistres_au_dela": 0.87109
+    },
+    {
+      "franchise": 400,
+      "ratio_cout": 0.81411,
+      "part_sinistres_au_dela": 0.84654
+    },
+    {
+      "franchise": 500,
+      "ratio_cout": 0.77138,
+      "part_sinistres_au_dela": 0.82357
+    },
+    {
+      "franchise": 750,
+      "ratio_cout": 0.67223,
+      "part_sinistres_au_dela": 0.73614
+    },
+    {
+      "franchise": 1000,
+      "ratio_cout": 0.5812,
+      "part_sinistres_au_dela": 0.68835
+    },
+    {
+      "franchise": 1500,
+      "ratio_cout": 0.48389,
+      "part_sinistres_au_dela": 0.19505
+    },
+    {
+      "franchise": 2000,
+      "ratio_cout": 0.44049,
+      "part_sinistres_au_dela": 0.14742
+    },
+    {
+      "franchise": 3000,
+      "ratio_cout": 0.38055,
+      "part_sinistres_au_dela": 0.09122
+    },
+    {
+      "franchise": 5000,
+      "ratio_cout": 0.31381,
+      "part_sinistres_au_dela": 0.04692
+    },
+    {
+      "franchise": 7500,
+      "ratio_cout": 0.26683,
+      "part_sinistres_au_dela": 0.02853
+    },
+    {
+      "franchise": 10000,
+      "ratio_cout": 0.23677,
+      "part_sinistres_au_dela": 0.01821
+    }
+  ]
+}

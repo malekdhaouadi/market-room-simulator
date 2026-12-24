@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -37,11 +37,18 @@ def get_quote(
     _: Utilisateur = Depends(get_current_user),
 ):
     price, source = market_service.get_quote(symbole)
+    devise = market_service.devise_de(symbole)
+    try:
+        taux = market_service.taux_vers_eur(devise)
+    except HTTPException:
+        taux = None
     return QuoteResponse(
         symbole=symbole,
         prix=price,
         source=source,
         timestamp=datetime.now(timezone.utc),
+        devise=devise,
+        taux_eur=taux,
     )
 
 

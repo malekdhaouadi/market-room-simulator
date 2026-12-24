@@ -1,5 +1,5 @@
 import { useCallback, useContext, useEffect, useState } from 'react'
-import { getProgress } from '../api/gamification'
+import { getProgress, PROGRESS_CHANGED } from '../api/gamification'
 import useRewards from '../animations/rewards/useRewards'
 import useAuth from './useAuth'
 import GamificationContext from './gamification-context'
@@ -13,16 +13,25 @@ export function GamificationProvider({ children }) {
   const { celebrate } = useRewards()
   const [progress, setProgress] = useState(null)
 
+  // Pas de gamification pour l'administrateur (ni série, ni rang)
+  const isAdmin = user?.role === 'ADMINISTRATEUR'
+
   const refreshProgress = useCallback(() => {
-    if (!token) return
+    if (!token || isAdmin) return
     getProgress().then(
       (data) => { setProgress(data) },
       () => { setProgress(null) },
     )
-  }, [token])
+  }, [token, isAdmin])
+
+  // Rafraîchit l'XP de l'en-tête après un quiz, une leçon ou un apport débloqué
+  useEffect(() => {
+    window.addEventListener(PROGRESS_CHANGED, refreshProgress)
+    return () => window.removeEventListener(PROGRESS_CHANGED, refreshProgress)
+  }, [refreshProgress])
 
   useEffect(() => {
-    if (!token || !user?.id) return undefined
+    if (!token || !user?.id || isAdmin) return undefined
     let cancelled = false
 
     getProgress().then(
@@ -76,7 +85,7 @@ export function GamificationProvider({ children }) {
     return () => {
       cancelled = true
     }
-  }, [token, user?.id, celebrate])
+  }, [token, user?.id, isAdmin, celebrate])
 
   return (
     <GamificationContext.Provider value={{ progress, refreshProgress }}>

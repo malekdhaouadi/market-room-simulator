@@ -80,19 +80,16 @@ def test_franchise_reduces_frequency(client, auth_headers):
 
 
 def test_duree_mois_affects_prime(client, auth_headers):
-    """Une durée plus longue impacte la prime (exposition cumulée)."""
-    base = {"age": 30, "sexe": "M", "profession_risque": False,
-            "situation_familiale": "MARIE", "revenu_annuel": 45000,
-            "type_assurance": "AUTO", "franchise": 0}
+    """Assurance vie temporaire décès : la durée change la prime annuelle constante
+    (la mortalité augmente avec l'âge). En auto et en habitation, la prime est annuelle
+    et ne dépend plus de la durée : l'ancien effet « exposition cumulée » était inventé."""
+    base = {"age": 50, "type_assurance": "VIE", "franchise": 0, "capital_deces": 100000}
     r_court = client.post("/assurance/simuler", headers=auth_headers,
                           json={**base, "duree_mois": 12})
     r_long = client.post("/assurance/simuler", headers=auth_headers,
-                         json={**base, "duree_mois": 60})
-
-    p_court = r_court.json()["prime_commerciale"]
-    p_long = r_long.json()["prime_commerciale"]
-    # La prime doit varier (dans un sens ou l'autre selon le modèle)
-    assert p_court != p_long
+                         json={**base, "duree_mois": 120})
+    assert r_court.status_code == 200, r_court.text
+    assert r_long.json()["prime_commerciale"] > r_court.json()["prime_commerciale"]
 
 
 def test_contrat_returns_franchise(client, auth_headers):

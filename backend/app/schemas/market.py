@@ -28,6 +28,8 @@ class QuoteResponse(BaseModel):
     prix: float
     source: str
     timestamp: datetime
+    devise: str = "EUR"              # devise de cotation
+    taux_eur: float | None = 1.0     # unités de devise pour 1 EUR (montant EUR = prix / taux)
 
 
 class HistoryResponse(BaseModel):

@@ -20,7 +20,7 @@ function IndicatorBars({ result }) {
 
   return (
     <div className="stress-indicators">
-      {indicators.map((item) => {
+      {indicators.filter((item) => item.before !== null && item.before !== undefined).map((item) => {
         const degraded = item.worse(item.before, item.after)
         const beforeWidth = Math.min(100, Math.abs(item.before) / item.scale * 100)
         const afterWidth = Math.min(100, Math.abs(item.after) / item.scale * 100)
@@ -171,10 +171,10 @@ export default function Stress() {
               <div className="stress-scenario-detail">
                 <p>{selectedScenario.description || selectedScenario.nom}</p>
                 <div>
-                  <span>Taux <b className="num">{formatNumber(selectedScenario.variation_taux, 2)} pp</b></span>
+                  <span>PIB <b className="num">{formatPct(selectedScenario.variation_pib, 2, true)}</b></span>
                   <span>Chômage <b className="num">{formatNumber(selectedScenario.variation_chomage, 2)} pp</b></span>
-                  <span>Défaut <b className="num">{formatNumber(selectedScenario.variation_defaut, 2)} pp</b></span>
-                  <span>Marché <b className="num">{formatPct(selectedScenario.variation_marche, 2, true)}</b></span>
+                  <span>Taux longs <b className="num">{formatNumber(selectedScenario.variation_taux, 2)} pp</b></span>
+                  <span>Actions <b className="num">{formatPct(selectedScenario.variation_marche, 2, true)}</b></span>
                 </div>
               </div>
             )}

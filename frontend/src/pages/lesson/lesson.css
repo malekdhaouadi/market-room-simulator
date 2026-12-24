@@ -45,6 +45,7 @@
 .is-boss .lesson-card-heading h1,
 .is-boss .lesson-step-body h1 { color: var(--text-on-dark); }
 .lesson-card-text { max-width: 62ch; font-size: 18px; line-height: 1.65; }
+.lesson-card-list { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
 .lesson-example { padding: 14px 16px; border-left: 4px solid var(--cerulean); border-radius: 0 var(--radius-ctl) var(--radius-ctl) 0; background: var(--surface-alt); }
 .lesson-example strong { color: var(--sceptre); font-size: 12px; text-transform: uppercase; }
 .lesson-example p { margin-top: 5px; line-height: 1.55; }

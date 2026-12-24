@@ -14,7 +14,7 @@
   padding: 8px;
   border: 2px solid transparent;
   border-radius: var(--radius-card);
-  background: color-mix(in srgb, var(--cream) 10%, transparent);
+  background: color-mix(in srgb, var(--soil) 6%, transparent);
   cursor: pointer;
   transition: transform var(--dur-fast) var(--ease-pop),
               border-color var(--dur-fast) var(--ease-out);
@@ -38,7 +38,7 @@
 
 .avatar-pick-label {
   font-size: 11px;
-  color: color-mix(in srgb, var(--cream) 75%, transparent);
+  color: var(--text-dim); /* lisible sur la carte crème */
   letter-spacing: 0.04em;
 }
 

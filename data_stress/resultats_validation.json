@@ -1,0 +1,103 @@
+{
+  "exclusions_ouverture": 6,
+  "features": [
+    "solvency_prev",
+    "npl_prev",
+    "gdp_growth",
+    "unemployment",
+    "d_unemployment",
+    "inflation",
+    "is_participative"
+  ],
+  "split": "train<=2021, test>=2022",
+  "targets": {
+    "d_solvency": {
+      "label": "Variation de solvabilite (t vs t-1)",
+      "n_train": 311,
+      "n_test": 302,
+      "outliers_ecartes": 14,
+      "n_train_participatives": 17,
+      "n_test_participatives": 8,
+      "naif": {
+        "MAE": 0.0134,
+        "R2": -0.035,
+        "MAE_conventionnelle": 0.0135,
+        "MAE_participative": 0.00941
+      },
+      "regression_lineaire": {
+        "MAE": 0.01314,
+        "R2": -0.108,
+        "MAE_conventionnelle": 0.01318,
+        "MAE_participative": 0.01173
+      },
+      "random_forest": {
+        "MAE": 0.01369,
+        "R2": -0.079,
+        "MAE_conventionnelle": 0.01388,
+        "MAE_participative": 0.00683
+      },
+      "importance_rf": {
+        "solvency_prev": 0.437,
+        "gdp_growth": 0.153,
+        "npl_prev": 0.122,
+        "inflation": 0.118,
+        "d_unemployment": 0.088,
+        "unemployment": 0.08,
+        "is_participative": 0.002
+      },
+      "coef_lineaire": {
+        "solvency_prev": -0.0802,
+        "npl_prev": 0.0095,
+        "gdp_growth": -0.0425,
+        "unemployment": -0.0235,
+        "d_unemployment": 0.1657,
+        "inflation": -0.0222,
+        "is_participative": 0.0016
+      }
+    },
+    "npl": {
+      "label": "Taux de NPL (t)",
+      "n_train": 314,
+      "n_test": 310,
+      "outliers_ecartes": 7,
+      "n_train_participatives": 16,
+      "n_test_participatives": 7,
+      "naif": {
+        "MAE": 0.00479,
+        "R2": 0.606,
+        "MAE_conventionnelle": 0.00464,
+        "MAE_participative": 0.01119
+      },
+      "regression_lineaire": {
+        "MAE": 0.00693,
+        "R2": 0.486,
+        "MAE_conventionnelle": 0.00626,
+        "MAE_participative": 0.03603
+      },
+      "random_forest": {
+        "MAE": 0.0039,
+        "R2": 0.792,
+        "MAE_conventionnelle": 0.00378,
+        "MAE_participative": 0.00911
+      },
+      "importance_rf": {
+        "npl_prev": 0.956,
+        "solvency_prev": 0.025,
+        "inflation": 0.006,
+        "gdp_growth": 0.005,
+        "d_unemployment": 0.005,
+        "unemployment": 0.003,
+        "is_participative": 0.0
+      },
+      "coef_lineaire": {
+        "solvency_prev": -0.0079,
+        "gdp_growth": -0.048,
+        "unemployment": -0.0335,
+        "d_unemployment": 0.0187,
+        "inflation": 0.0356,
+        "is_participative": 0.0076,
+        "npl_prev": 0.5106
+      }
+    }
+  }
+}
