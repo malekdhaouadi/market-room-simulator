@@ -62,7 +62,7 @@ export default function ObResult({ result, userId, onFinish }) {
         <CountUp to={result.score_max} from={0} digits={0} />
       </p>
 
-      <p style={{ fontSize: 15, fontWeight: 600, color: 'var(--cream)' }}>
+      <p style={{ fontSize: 15, fontWeight: 600, color: 'var(--soil)' }}>
         Niveau attribué&nbsp;: <strong>{niveauLabel}</strong>
       </p>
 

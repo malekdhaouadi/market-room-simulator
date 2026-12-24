@@ -1,5 +1,5 @@
 import { useCallback, useContext, useEffect, useState } from 'react'
-import { getProgress } from '../api/gamification'
+import { getProgress, PROGRESS_CHANGED } from '../api/gamification'
 import useRewards from '../animations/rewards/useRewards'
 import useAuth from './useAuth'
 import GamificationContext from './gamification-context'
@@ -20,6 +20,12 @@ export function GamificationProvider({ children }) {
       () => { setProgress(null) },
     )
   }, [token])
+
+  // Rafraîchit l'XP de l'en-tête après un quiz, une leçon ou un apport débloqué
+  useEffect(() => {
+    window.addEventListener(PROGRESS_CHANGED, refreshProgress)
+    return () => window.removeEventListener(PROGRESS_CHANGED, refreshProgress)
+  }, [refreshProgress])
 
   useEffect(() => {
     if (!token || !user?.id) return undefined
